@@ -1,0 +1,19 @@
+LR_m_text 0x00000000 0x00080000 {
+  VECTOR_ROM 0x00000000 0x00000140 {
+    * (RESET,+FIRST)
+  }
+  ER_m_flash_config 0x00000400 FIXED 0x00000010 {
+    * (FlashConfig)
+  }
+  ER_m_text 0x00000410 0x0007FBF0 {
+    * (InRoot$$Sections)
+    .ANY (+RO)
+  }
+  RW_m_data 0x1FFF8000 0x0001F800 {
+    .ANY (+RW +ZI)
+  }
+  ARM_LIB_HEAP +0 EMPTY 0x0400 {
+  }
+  ARM_LIB_STACK 0x20018000 EMPTY -0x0400 {
+  }
+}
