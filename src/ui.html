@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KL28Z Emulator</title>
+<style>
+  :root {
+    --bg: #13151a; --card: #1c1f26; --line: #2c313b; --text: #e7e9ee; --dim: #9aa3b2;
+    --accent: #4aa3ff; --warn: #f0b429; --err: #ff6b6b; --ok: #4cd08a; --pcb: #10231c; --pcb-line: #1f4335;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  button, select, input { font: inherit; color: inherit; }
+  button { background: #2a2f3a; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button:hover { background: #343a47; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+  select, input[type=text] { background: #12141a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; }
+  #file { color: var(--dim); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
+  #banner { display: none; margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--err); background: #2a1616; }
+  #banner.info { border-color: var(--accent); background: #13202e; }
+  main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(340px, 1fr); gap: 14px; padding: 14px 16px 30px; max-width: 1400px; margin: 0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; }
+  .wide { grid-column: 1 / -1; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .dim { color: var(--dim); }
+  #drop { grid-column: 1 / -1; border: 2px dashed var(--line); border-radius: 12px; padding: 34px; text-align: center; color: var(--dim); }
+  #drop b { color: var(--text); }
+  body.dragging #drop, body.dragging main { outline: 2px dashed var(--accent); outline-offset: -6px; }
+
+  .pcb { background: var(--pcb); border: 1px solid var(--pcb-line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+  .pcb h3 { margin: 0 0 12px; font-size: 12px; color: #9fd3bd; font-weight: 600; letter-spacing: .05em; }
+  .mcu { display: flex; align-items: center; gap: 18px; }
+  .chip { width: 92px; height: 92px; background: #0b0d10; border: 1px solid #333; border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: #777; text-align: center; }
+  .led { width: 26px; height: 26px; border-radius: 50%; background: #2b2f36; border: 1px solid #000; transition: background .05s, box-shadow .05s; }
+  #rgb { width: 40px; height: 40px; }
+  .ledcol { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #b9d8cc; }
+  .strip { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+  .btn { width: 46px; height: 46px; border-radius: 50%; background: #3a3f4a; border: 3px solid #14171c; box-shadow: 0 3px 0 #000; user-select: none; touch-action: none; padding: 0; }
+  .btn.down { transform: translateY(3px); box-shadow: none; background: var(--accent); }
+  .pot { display: grid; grid-template-columns: 44px 1fr 150px; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: #b9d8cc; }
+  .pot input { width: 100%; }
+  .pot span { font-variant-numeric: tabular-nums; text-align: right; }
+
+  #term { height: 300px; overflow-y: auto; background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 13px/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; outline: none; cursor: text; }
+  #term:focus { border-color: var(--accent); }
+  #term .cursor { display: inline-block; width: 8px; height: 15px; background: var(--dim); vertical-align: text-bottom; }
+  #term:focus .cursor { background: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td, th { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 500; }
+  .mono { font-family: Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
+  .num { text-align: right; }
+  #regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 16px; }
+  #log { max-height: 220px; overflow-y: auto; font-size: 13px; }
+  #log div { padding: 3px 0; border-bottom: 1px solid var(--line); }
+  #log .warn { color: var(--warn); } #log .error { color: var(--err); } #log time { color: var(--dim); margin-right: 8px; }
+  .chip-x { display: inline-flex; gap: 6px; align-items: center; background: #2a2f3a; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 12px; }
+  .chip-x button { border: 0; background: none; padding: 0 6px; }
+  details { color: var(--dim); } details summary { cursor: pointer; }
+  details ul { margin: 6px 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>KL28Z Emulator</h1>
+  <button id="open" class="primary">Open program…</button>
+  <span id="file">no program loaded</span>
+  <button id="run" disabled>Run</button>
+  <button id="step" disabled title="Run one instruction">Step</button>
+  <button id="reset" disabled title="Same as the board's reset button">Reset</button>
+  <label class="dim">Speed
+    <select id="speed">
+      <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="1" selected>1× (real time)</option>
+      <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+    </select>
+  </label>
+  <label class="dim" title="Reload and restart when Keil rebuilds the file"><input type="checkbox" id="autoreload" checked> reload on rebuild</label>
+  <span id="status"></span>
+  <input type="file" id="picker" accept=".axf,.elf,.hex,.bin" hidden>
+</header>
+<div id="banner"></div>
+
+<main>
+  <div id="drop">
+    <b>Drop your program here</b>, or use “Open program…”.<br>
+    Build the lab in Keil as usual, then pick the <span class="mono">.axf</span> file from the project's <span class="mono">Objects</span> folder
+    (for example <span class="mono">Objects\Lab7.axf</span>). <span class="mono">.hex</span> and <span class="mono">.bin</span> also work.
+  </div>
+
+  <section>
+    <h2>Board</h2>
+    <div class="pcb">
+      <h3>FRDM-KL28Z</h3>
+      <div class="mcu">
+        <div class="chip">MKL28Z512<br>Cortex-M0+</div>
+        <div class="ledcol"><div class="led" id="rgb"></div><span>RGB LED</span><span class="mono" id="rgbtxt"></span></div>
+      </div>
+    </div>
+    <div class="pcb">
+      <h3>LAB SHIELD</h3>
+      <div class="strip" id="leds"></div>
+      <div class="strip" id="buttons"></div>
+      <div id="pots"></div>
+      <div class="row" style="margin-top:12px; color:#b9d8cc; font-size:13px">
+        <label title="Makes B1 to B4 flicker for about a millisecond when pressed or released, like real switches. B5 has hardware debounce."><input type="checkbox" id="bounce"> contact bounce on B1–B4</label>
+        <span class="dim">Keys 1–5 press the buttons.</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Serial terminal <span class="dim" style="text-transform:none; letter-spacing:0">— LPUART0, the board's USB serial port</span></h2>
+    <div id="term" tabindex="0"></div>
+    <div class="row" style="margin-top:10px">
+      <label class="dim">Baud <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></label>
+      <label class="dim">Enter sends <select id="eol"><option value="crlf" selected>CR+LF</option><option value="lf">LF</option><option value="cr">CR</option></select></label>
+      <label class="dim"><input type="checkbox" id="echo" checked> local echo</label>
+      <button id="clear">Clear</button>
+      <span class="dim" id="termhint">Click the terminal and type.</span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Watch variables</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="watchname" list="varlist" placeholder="global variable name" size="22">
+      <datalist id="varlist"></datalist>
+      <button id="watchadd">Add</button>
+      <span class="dim">Global and static variables only.</span>
+    </div>
+    <table id="watch"><thead><tr><th>Name</th><th class="num">Value</th><th class="num">Hex</th><th>Show as</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Processor</h2>
+    <div id="cpuline" style="margin-bottom:8px"></div>
+    <div id="regs" class="mono"></div>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="bpname" list="funclist" placeholder="function name" size="22">
+      <datalist id="funclist"></datalist>
+      <button id="bpadd">Pause at function</button>
+      <span id="bps" class="row"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pins in use</h2>
+    <table id="pins"><thead><tr><th>Pin</th><th>Configured as</th><th>Level</th><th>Connected to</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>Messages</h2>
+    <div id="log"><div class="dim">Warnings about things that would go wrong on the real board appear here.</div></div>
+  </section>
+
+  <section class="wide">
+    <details>
+      <summary>What this emulates, and what it does not</summary>
+      <ul>
+        <li>Runs the real compiled program: a Cortex-M0+ processor with 512 KB flash and 128 KB RAM, interrupts, SysTick, and the 8 MHz default clock. RTX threads work because the kernel's own code runs unmodified.</li>
+        <li>Peripherals modelled: PORT and GPIO A–E (including pin interrupts), PCC clock gates, SCG clocks, LPUART0–2, LPIT0, TPM0–2 (PWM and overflow), ADC0.</li>
+        <li>Not modelled: I2C, SPI, DAC, comparators, USB, RTC, low-power timers, DMA, the watchdog (it never resets the chip) and low-power modes. Their registers accept writes and nothing happens; a message says so.</li>
+        <li>PWM pins are shown by duty cycle, not edge by edge. Timing is close to the real chip but not cycle-exact, and ADC readings carry a little random noise.</li>
+        <li>The emulator pauses while this browser tab is in the background.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script>
+(function () {
+'use strict';
+const { Emulator, BOARD, PORT_NAMES, hex } = window.KL28Z;
+const emu = window.emu = new Emulator();
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); for (const k of kids) e.append(k); return e; };
+
+let running = false, lastTs = 0, speed = 1, achieved = 1;
+let fileHandle = null, fileStamp = null, pendingStamp = null;
+
+/* ---------- board widgets ---------- */
+const ledEls = {}, ledSmooth = {};
+for (const l of BOARD.leds) ledSmooth[l.id] = 0;
+for (const l of BOARD.leds.filter(l => l.id.startsWith('LED'))) {
+  const d = el('div', { className: 'led', title: l.label });
+  ledEls[l.id] = d;
+  $('leds').append(el('div', { className: 'ledcol' }, d, el('span', { textContent: l.id })));
+}
+const btnEls = {};
+BOARD.buttons.forEach((b, i) => {
+  const d = el('button', { className: 'btn', title: b.label + ' — hold to keep it pressed' });
+  btnEls[b.id] = d;
+  const set = down => { emu.press(b.id, down); d.classList.toggle('down', down); };
+  d.addEventListener('pointerdown', e => { d.setPointerCapture(e.pointerId); set(true); });
+  d.addEventListener('pointerup', () => set(false));
+  d.addEventListener('pointercancel', () => set(false));
+  $('buttons').append(el('div', { className: 'ledcol' }, d, el('span', { textContent: b.id })));
+  b.key = String(i + 1);
+});
+const typing = () => { const a = document.activeElement; return a && (a.id === 'term' || a.tagName === 'INPUT' || a.tagName === 'SELECT'); };
+addEventListener('keydown', e => { if (typing() || e.repeat) return; const b = BOARD.buttons.find(q => q.key === e.key); if (b) { emu.press(b.id, true); btnEls[b.id].classList.add('down'); } });
+addEventListener('keyup', e => { const b = BOARD.buttons.find(q => q.key === e.key); if (b && btnEls[b.id].classList.contains('down') && !typing()) { emu.press(b.id, false); btnEls[b.id].classList.remove('down'); } });
+for (const p of BOARD.pots) {
+  const s = el('input', { type: 'range', min: 0, max: 1000, value: 500 });
+  const out = el('span', { className: 'mono' });
+  const upd = () => { emu.setPot(p.id, s.value / 1000); out.textContent = `${Math.round(s.value / 10)}%  ${emu.potVolts(p.id).toFixed(2)} V`; };
+  s.addEventListener('input', upd); upd();
+  $('pots').append(el('div', { className: 'pot', title: `${p.label}. Full travel is ${p.maxVolts.toFixed(2)} V, as measured on the real shield.` }, el('span', { textContent: p.id }), s, out));
+}
+$('bounce').addEventListener('change', e => { emu.bounce = e.target.checked; });
+
+const gamma = v => Math.pow(Math.max(0, Math.min(1, v)), 1 / 2.2);
+function renderLeds() {
+  for (const l of BOARD.leds) ledSmooth[l.id] += (emu.led(l.id) - ledSmooth[l.id]) * 0.6;
+  for (const id in ledEls) {
+    const v = gamma(ledSmooth[id]);
+    ledEls[id].style.background = `rgb(${Math.round(43 + 212 * v)},${Math.round(47 - 17 * v)},${Math.round(54 - 24 * v)})`;
+    ledEls[id].style.boxShadow = v > 0.02 ? `0 0 ${Math.round(18 * v)}px rgba(255,60,40,${v})` : 'none';
+  }
+  const r = gamma(ledSmooth.RED), g = gamma(ledSmooth.GREEN), b = gamma(ledSmooth.BLUE), m = Math.max(r, g, b);
+  const c = n => Math.round(40 + 215 * n);
+  $('rgb').style.background = m > 0.01 ? `rgb(${c(r)},${c(g)},${c(b)})` : '#2b2f36';
+  $('rgb').style.boxShadow = m > 0.02 ? `0 0 ${Math.round(26 * m)}px rgba(${c(r)},${c(g)},${c(b)},${m})` : 'none';
+  const pct = id => String(Math.round(ledSmooth[id] * 100)).padStart(3, ' ');
+  $('rgbtxt').textContent = `R${pct('RED')}% G${pct('GREEN')}% B${pct('BLUE')}%`;
+}
+
+/* ---------- serial terminal ---------- */
+let termText = '', termDirty = true, baudWarned = false;
+const termBaud = () => +$('baud').value;
+function termPut(s) {
+  for (const ch of s) {
+    if (ch === '\r') continue;
+    if (ch === '\b' || ch === '\x7f') { if (termText && !termText.endsWith('\n')) termText = termText.slice(0, -1); continue; }
+    termText += ch;
+  }
+  if (termText.length > 40000) termText = termText.slice(-30000);
+  termDirty = true;
+}
+emu.onSerial = (byte, baud, idx) => {
+  if (idx !== 0) return;
+  if (Math.abs(baud - termBaud()) / termBaud() > 0.045) {
+    if (!baudWarned) { baudWarned = true; emu.logMsg('warn', `The program sends at ${Math.round(baud)} baud but the terminal is set to ${termBaud()}. The text arrives as garbage, as it would in CoolTerm.`); }
+    termPut('▒'); return;
+  }
+  termPut(byte === 10 || byte === 13 || byte === 8 || (byte >= 32 && byte < 127) ? String.fromCharCode(byte) : '·');
+};
+function termSend(str) {
+  if (!emu.loaded) return;
+  const bytes = []; for (const ch of str) { const c = ch.charCodeAt(0); bytes.push(c < 256 ? c : 63); }
+  emu.serialIn(bytes, 0);
+  if ($('echo').checked) termPut(str.replace(/\r\n?/g, '\n'));
+}
+$('term').addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Enter') termSend({ crlf: '\r\n', lf: '\n', cr: '\r' }[$('eol').value]);
+  else if (e.key === 'Backspace') termSend('\b');
+  else if (e.key.length === 1) termSend(e.key);
+  else return;
+  e.preventDefault();
+});
+$('term').addEventListener('paste', e => { e.preventDefault(); termSend((e.clipboardData.getData('text') || '').replace(/\r?\n/g, { crlf: '\r\n', lf: '\n', cr: '\r' }[$('eol').value])); });
+$('clear').addEventListener('click', () => { termText = ''; termDirty = true; });
+$('baud').addEventListener('change', () => { baudWarned = false; });
+function renderTerm() {
+  if (!termDirty) return;
+  termDirty = false;
+  const t = $('term'), stick = t.scrollTop + t.clientHeight >= t.scrollHeight - 8;
+  t.textContent = termText;
+  t.append(el('span', { className: 'cursor' }));
+  if (stick) t.scrollTop = t.scrollHeight;
+}
+
+/* ---------- watch variables ---------- */
+let watches = [];
+const watchKey = () => 'kl28z-watch:' + emu.imageName;
+function saveWatches() { try { localStorage.setItem(watchKey(), JSON.stringify(watches)); } catch (e) {} }
+function loadWatches() { try { watches = JSON.parse(localStorage.getItem(watchKey())) || []; } catch (e) { watches = []; } watches = watches.filter(w => emu.vars.has(w.name)); buildWatch(); }
+function buildWatch() {
+  const tb = $('watch').tBodies[0]; tb.textContent = '';
+  watches.forEach((w, i) => {
+    const sel = el('select', {}, ...['unsigned', 'signed'].map(m => el('option', { value: m, textContent: m, selected: w.mode === m })));
+    sel.addEventListener('change', () => { w.mode = sel.value; saveWatches(); });
+    const rm = el('button', { textContent: '×', title: 'Remove' });
+    rm.addEventListener('click', () => { watches.splice(i, 1); saveWatches(); buildWatch(); });
+    const v = emu.vars.get(w.name);
+    tb.append(el('tr', {}, el('td', { className: 'mono', textContent: w.name, title: v ? `${v.size} byte(s) at ${hex(v.addr)}` : '' }),
+      el('td', { className: 'mono num' }), el('td', { className: 'mono num' }), el('td', {}, sel), el('td', {}, rm)));
+  });
+}
+function addWatch() {
+  const name = $('watchname').value.trim();
+  if (!name) return;
+  if (!emu.vars.has(name)) { emu.logMsg('warn', `There is no global variable called "${name}" in this program. Local variables live on the stack and cannot be watched.`); return; }
+  if (!watches.some(w => w.name === name)) watches.push({ name, mode: 'unsigned' });
+  $('watchname').value = ''; saveWatches(); buildWatch();
+}
+$('watchadd').addEventListener('click', addWatch);
+$('watchname').addEventListener('keydown', e => { if (e.key === 'Enter') addWatch(); });
+function fmtVal(raw, size, mode) {
+  if (raw === null) return ['?', '?'];
+  let v = raw;
+  if (mode === 'signed') { const top = Math.pow(2, 8 * size - 1); if (v >= top) v -= 2 * top; }
+  return [String(v), hex(raw, size * 2)];
+}
+function renderWatch() {
+  const rows = $('watch').tBodies[0].rows;
+  watches.forEach((w, i) => {
+    const v = emu.vars.get(w.name); if (!v || !rows[i]) return;
+    const size = v.size || 4;
+    let dec, hx;
+    if (size <= 4 && size !== 3) [dec, hx] = fmtVal(emu.peek(v.addr, size), size, w.mode);
+    else {
+      // arrays and structs: show the first few 32-bit words (or bytes if the size is odd)
+      const es = size % 4 === 0 ? 4 : 1, n = Math.min(size / es, 8), d = [], h = [];
+      for (let k = 0; k < n; k++) { const f = fmtVal(emu.peek(v.addr + k * es, es), es, w.mode); d.push(f[0]); h.push(f[1]); }
+      const more = size / es > n ? ', …' : '';
+      dec = '{' + d.join(', ') + more + '}'; hx = es === 4 ? '' : '{' + h.join(', ') + more + '}';
+    }
+    rows[i].cells[1].textContent = dec; rows[i].cells[2].textContent = hx;
+  });
+}
+
+/* ---------- processor, pins, messages ---------- */
+function renderCpu() {
+  const r = emu.r, names = ['R0', 'R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11', 'R12', 'SP', 'LR'];
+  const exc = { 3: 'HardFault', 11: 'SVCall', 14: 'PendSV', 15: 'SysTick' };
+  const mode = emu.ipsr === 0 ? 'thread mode' : `in ${exc[emu.ipsr] || 'interrupt handler IRQ' + (emu.ipsr - 16)}`;
+  $('cpuline').textContent = emu.loaded
+    ? `At ${emu.symbolize(emu.pc)} · ${mode} · flags ${emu.N ? 'N' : '-'}${emu.Z ? 'Z' : '-'}${emu.C ? 'C' : '-'}${emu.V ? 'V' : '-'} · interrupts ${emu.primask ? 'masked' : 'enabled'} · core clock ${(emu.coreHz / 1e6).toFixed(emu.coreHz % 1e6 ? 2 : 0)} MHz`
+    : '';
+  const box = $('regs');
+  if (!box.children.length) for (const n of [...names, 'PC']) box.append(el('div'));
+  names.forEach((n, i) => { box.children[i].textContent = n.padEnd(4) + hex(r[i]); });
+  box.children[15].textContent = 'PC  ' + hex(emu.pc);
+}
+function renderPins() {
+  if (!emu.pinsDirty) return;
+  emu.pinsDirty = false;
+  const tb = $('pins').tBodies[0]; tb.textContent = '';
+  emu.ports.forEach((p, pi) => {
+    for (let i = 0; i < 32; i++) {
+      const mux = p.mux(i);
+      if (mux === 0) continue;
+      let cfg;
+      if (mux === 1) cfg = ((p.pddr >>> i) & 1) ? 'GPIO output' : 'GPIO input' + ((p.pcr[i] & 2) ? ((p.pcr[i] & 1) ? ', pull-up' : ', pull-down') : '');
+      else { const t = BOARD.tpmPins[pi + '.' + i + '.' + mux]; cfg = t ? `TPM${t[0]} channel ${t[1]} (ALT${mux})` : `ALT${mux}`; }
+      const c = (p.pcr[i] >>> 16) & 0xF;
+      if (c) cfg += ', interrupt on ' + ({ 8: 'low level', 9: 'rising edge', 10: 'falling edge', 11: 'either edge', 12: 'high level' }[c] || 'IRQC ' + c);
+      const o = p.out(i), l = p.level(i);
+      const lvl = o !== null && o > 0 && o < 1 ? `PWM ${Math.round(o * 100)}% high` : l < 0 ? 'floating' : l ? 'high' : 'low';
+      const what = [...BOARD.leds, ...BOARD.buttons].find(q => q.port === pi && q.pin === i);
+      tb.append(el('tr', {}, el('td', { className: 'mono', textContent: `PT${PORT_NAMES[pi]}${i}` }), el('td', { textContent: cfg }), el('td', { textContent: lvl }), el('td', { textContent: what ? what.id : '' })));
+    }
+  });
+  if (!tb.rows.length) tb.append(el('tr', {}, el('td', { colSpan: 4, className: 'dim', textContent: 'No pins configured yet.' })));
+}
+let logFresh = true;
+emu.onLog = m => {
+  const box = $('log');
+  if (logFresh) { box.textContent = ''; logFresh = false; }
+  box.append(el('div', { className: m.level }, el('time', { textContent: m.time.toFixed(3) + ' s' }), m.text));
+  box.scrollTop = box.scrollHeight;
+};
+function clearLog() { $('log').textContent = ''; $('log').append(el('div', { className: 'dim', textContent: 'No messages.' })); logFresh = true; }
+
+function renderBps() {
+  const box = $('bps'); box.textContent = '';
+  for (const a of emu.breakpoints) {
+    const x = el('button', { textContent: '×' });
+    x.addEventListener('click', () => { emu.breakpoints.delete(a); renderBps(); });
+    box.append(el('span', { className: 'chip-x mono' }, emu.symbolize(a), x));
+  }
+}
+function addBp() {
+  const name = $('bpname').value.trim(); if (!name) return;
+  const a = emu.funcAddr(name);
+  if (a < 0) { emu.logMsg('warn', `There is no function called "${name}" in this program.`); return; }
+  emu.breakpoints.add(a); $('bpname').value = ''; renderBps();
+}
+$('bpadd').addEventListener('click', addBp);
+$('bpname').addEventListener('keydown', e => { if (e.key === 'Enter') addBp(); });
+
+/* ---------- run control ---------- */
+function banner(text, kind) {
+  const b = $('banner');
+  if (!text) { b.style.display = 'none'; return; }
+  b.className = kind || ''; b.textContent = text; b.style.display = 'block';
+}
+function setRunning(on) {
+  running = on && emu.loaded;
+  $('run').textContent = running ? 'Pause' : 'Run';
+  $('run').classList.toggle('primary', !running && emu.loaded);
+  if (running) { banner(''); lastTs = 0; }
+}
+function stopped(why) {
+  setRunning(false);
+  if (why === 'hardfault') banner(emu.faultText + ' The emulator paused here; on the board your program would now sit in HardFault_Handler. Press Run to continue or Reset to restart.');
+  else if (why === 'lockup') banner(emu.faultText + ' The processor has locked up. Press Reset.');
+  else if (why === 'breakpoint') banner(`Paused at ${emu.symbolize(emu.pc)}. Press Run to continue.`, 'info');
+  else if (why === 'bkpt') banner(`Paused at a BKPT instruction in ${emu.symbolize(emu.curPc)}. Press Run to continue.`, 'info');
+}
+$('run').addEventListener('click', () => setRunning(!running));
+$('step').addEventListener('click', () => { setRunning(false); emu.stepOne(); if (emu.stopReason) stopped(emu.stopReason); renderAll(true); });
+$('reset').addEventListener('click', () => { const was = running; emu.reset(); banner(''); termPut(termText && !termText.endsWith('\n') ? '\n' : ''); setRunning(was || true); });
+$('speed').addEventListener('change', e => { speed = +e.target.value; });
+
+let slowFrames = 0, statTick = 0;
+function frame(ts) {
+  if (running) {
+    const dt = lastTs ? Math.min((ts - lastTs) / 1000, 0.1) : 0.016;
+    let left = emu.coreHz * dt * speed;
+    const want = left, t0 = performance.now();
+    while (left > 0) {
+      const c = Math.min(left, 100000);
+      const why = emu.run(c);
+      left -= c;
+      if (why) { stopped(why); break; }
+      if (performance.now() - t0 > 40) break;
+    }
+    achieved += ((want - Math.max(left, 0)) / want * speed - achieved) * 0.1;
+  }
+  lastTs = ts;
+  renderAll(false);
+  requestAnimationFrame(frame);
+}
+function renderAll(force) {
+  renderLeds(); renderTerm();
+  if (force || ++statTick % 6 === 0) {
+    renderWatch(); renderCpu(); renderPins();
+    const state = !emu.loaded ? '' : running ? (achieved < speed * 0.9 ? `running at ${achieved.toFixed(2)}× (this computer cannot keep up with ${speed}×)` : 'running') : 'paused';
+    $('status').textContent = emu.loaded ? `${emu.now().toFixed(2)} s · ${state}` : '';
+  }
+}
+
+/* ---------- loading programs ---------- */
+function loadBuffer(buf, name, quiet) {
+  try { emu.loadImage(buf, name); }
+  catch (e) { banner(`Could not load ${name}: ${e.message}`); return false; }
+  $('file').textContent = name; $('file').title = name;
+  for (const id of ['run', 'step', 'reset']) $(id).disabled = false;
+  $('drop').style.display = 'none';
+  $('varlist').textContent = ''; for (const n of [...emu.vars.keys()].sort()) $('varlist').append(el('option', { value: n }));
+  $('funclist').textContent = ''; for (const f of emu.funcs) $('funclist').append(el('option', { value: f.name }));
+  emu.breakpoints.clear(); renderBps();
+  clearLog(); loadWatches(); baudWarned = false;
+  if (quiet) { termPut(termText && !termText.endsWith('\n') ? '\n' : ''); emu.logMsg('info', `${name} changed on disk, so it was reloaded and restarted.`); }
+  else { termText = ''; termDirty = true; }
+  if (!emu.funcs.length && /\.(hex|bin)$/i.test(name)) emu.logMsg('info', 'This file has no symbol table, so variable and function names are not available. Load the .axf to get them.');
+  achieved = speed;
+  setRunning(true);
+  return true;
+}
+async function loadFile(file, handle) {
+  fileHandle = handle || null;
+  fileStamp = file.lastModified + ':' + file.size; pendingStamp = null;
+  loadBuffer(await file.arrayBuffer(), file.name, false);
+}
+$('open').addEventListener('click', async () => {
+  if (window.showOpenFilePicker) {
+    try {
+      const [h] = await showOpenFilePicker({ types: [{ description: 'KL28Z program', accept: { 'application/octet-stream': ['.axf', '.elf', '.hex', '.bin'] } }] });
+      loadFile(await h.getFile(), h);
+    } catch (e) { if (e.name !== 'AbortError') $('picker').click(); }
+  } else $('picker').click();
+});
+$('picker').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0], null); e.target.value = ''; });
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+addEventListener('drop', async e => {
+  e.preventDefault(); document.body.classList.remove('dragging');
+  const item = e.dataTransfer.items && e.dataTransfer.items[0], file = e.dataTransfer.files[0];
+  if (!file) return;
+  let handle = null;
+  if (item && item.getAsFileSystemHandle) { try { handle = await item.getAsFileSystemHandle(); } catch (err) {} }
+  loadFile(file, handle && handle.kind === 'file' ? handle : null);
+});
+// When Keil rebuilds the .axf, pick up the new file once it has stopped changing.
+setInterval(async () => {
+  if (!fileHandle || !$('autoreload').checked) return;
+  try {
+    const f = await fileHandle.getFile(), stamp = f.lastModified + ':' + f.size;
+    if (stamp === fileStamp) { pendingStamp = null; return; }
+    if (stamp !== pendingStamp) { pendingStamp = stamp; return; }
+    const buf = await f.arrayBuffer();
+    if (loadBuffer(buf, f.name, true)) { fileStamp = stamp; pendingStamp = null; }
+  } catch (e) {}
+}, 1000);
+if (!window.showOpenFilePicker) { $('autoreload').parentElement.style.display = 'none'; }
+
+window.loadProgram = (buf, name) => loadBuffer(buf, name, false);
+renderAll(true);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
