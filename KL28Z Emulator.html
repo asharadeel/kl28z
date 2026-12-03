@@ -3510,17 +3510,18 @@ window.kl28z = {
 
 /* Download: the page is one file, so the download is simply this page. It asks for a password once per browser.
    Only a hash of the password is kept here. This keeps casual visitors out; it is not real security, because the page itself is public. */
-const PASS_HASH = '5f16575ee59bb8e67126f919e11436953cbf2f8b1555a6a27e73c473c64593b5';
+const PASS_HASHES = ['5f16575ee59bb8e67126f919e11436953cbf2f8b1555a6a27e73c473c64593b5', '9e78b43ea00edcac8299e0cc8df7f6f913078171335f733a21d5d911b6999132'];   // any of these passwords works
 async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function unlocked() {
-  if (store.get('unlock') === PASS_HASH) return true;
+  if (PASS_HASHES.includes(store.get('unlock'))) return true;
   const p = prompt('Password for the download:');
   if (p === null) return false;
-  if (await sha256(p.trim()) !== PASS_HASH) { banner('That password is not right.'); return false; }
-  store.set('unlock', PASS_HASH);
+  const h = await sha256(p.trim());
+  if (!PASS_HASHES.includes(h)) { banner('That password is not right.'); return false; }
+  store.set('unlock', h);
   return true;
 }
 $('download').addEventListener('click', async () => {

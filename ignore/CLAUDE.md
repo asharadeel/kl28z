@@ -57,7 +57,7 @@ The lab programs live in `D:\Projects\9 - Embedded Systems\My Labs\<lab folder>\
 - **Stored in the browser**: every `localStorage`/`sessionStorage` key starts with `kl28z` and the IndexedDB database is `kl28z`, because the page is served under `ashars.co.uk/kl28z` and shares storage with the owner's other pages. "Clear cache" removes only those. Never call `localStorage.clear()`.
 - **Windows**: each panel is a `<section data-win="key">`; the `WINDOWS` table in `ui.html` fills the Config drop-down and `showWindow(key, on)` shows or hides one.
 - **`window.kl28z`**: a small API for anything that can run script in the tab (browser automation, an extension, the console): `load(buffer, name)`, `run()`, `pause()`, `reset()`, `press(id)`, `release(id)`, `pot(id, 0..1)`, `type(text)`, `serial()`, `leds()`, `state()`, `window(key, show)`, `editor`. Outside the browser, use `node test/run.js`.
-- **Download password**: the Download button compares a SHA-256 hash (`PASS_HASH`). It only deters casual visitors; the repository and the page are public.
+- **Download password**: the Download button compares a SHA-256 hash (`PASS_HASHES`, one per accepted password). It only deters casual visitors; the repository and the page are public.
 - `emu.extAnalog[channel] = volts` feeds a voltage to any ADC channel (the page's spare sliders).
 - **Warnings**: `emu.warnOnce(key, text)` reports things that would go wrong on the real board, such as using a port with its clock gate off. Write them for a student to read.
 
