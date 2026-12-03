@@ -100,6 +100,16 @@
   #log .warn { border-left-color: var(--warn); } #log .error { border-left-color: var(--err); color: #ffb3b3; } #log time { color: var(--dim); margin-right: 8px; font-family: Consolas, monospace; font-size: 12px; }
   .chip-x { display: inline-flex; gap: 6px; align-items: center; background: #1d2127; border: 1px solid var(--line2); border-radius: var(--r); padding: 1px 2px 1px 8px; font-size: 12px; }
   .chip-x button { border: 0; background: none; padding: 0 6px; }
+  #conn { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); border: 1px solid var(--line2); border-radius: var(--r); padding: 4px 9px; background: var(--inset); max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #conn i { width: 9px; height: 9px; border-radius: 50%; background: #555c68; flex: none; }
+  #conn.on { color: var(--text); } #conn.on i { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  #conn.wait i { background: var(--warn); }
+  .spare { display: grid; grid-template-columns: 150px 1fr 60px; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; color: var(--soft); }
+  .spare input { width: 100%; } .spare span { text-align: right; }
+  #code { width: 100%; height: 420px; resize: vertical; background: #08090b; color: var(--text); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; font: 13px/1.45 Consolas, "Cascadia Mono", monospace; tab-size: 4; white-space: pre; outline: none; }
+  #code:focus { border-color: var(--accent); }
+  #srcsel { min-width: 240px; max-width: 100%; }
+  #savestate.dirty { color: var(--warn); } #savestate.saved { color: var(--ok); }
   details { color: var(--dim); } details summary { cursor: pointer; }
   details ul { margin: 6px 0; padding-left: 20px; }
 </style>
@@ -111,6 +121,7 @@
     <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program…</button>
     <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Link folder…</button>
     <select id="progs" hidden title="Programs found in the linked folder"></select>
+    <span id="conn" title="Shows whether the page is connected to a folder on this computer"><i></i><span>No folder linked</span></span>
   </div>
   <span id="file">no program loaded</span>
   <div class="group">
@@ -220,6 +231,8 @@
       <div class="strip" id="leds"></div>
       <div class="strip" id="buttons"></div>
       <div id="pots"></div>
+      <div class="note" style="margin:12px 0 0">Spare voltage sources: connect a slider to any other ADC0 channel to feed it a continuous 0 to 3.3 V.</div>
+      <div id="spares"></div>
       <div class="row" style="margin-top:12px; font-size:13px">
         <label title="Makes B1 to B4 flicker for about a millisecond when pressed or released, like real switches. B5 has hardware debounce."><input type="checkbox" id="bounce"> contact bounce on B1–B4</label>
         <span class="dim">Keys 1–5 press B1–B5; 6 and 7 press SW2 and SW3.</span>
@@ -284,6 +297,19 @@
   </section>
 
   <section class="wide">
+    <h2>Code editor <small>edit the lab's source files on this computer</small></h2>
+    <div class="body">
+      <div class="row" style="margin-bottom:8px">
+        <select id="srcsel" disabled><option value="">Link a folder to edit its files</option></select>
+        <button id="save" disabled title="Ctrl+S">Save to disk</button>
+        <span id="savestate" class="dim"></span>
+      </div>
+      <textarea id="code" spellcheck="false" wrap="off" disabled placeholder="Click “Link folder…” at the top and pick the folder that holds your labs. Their .c and .h files then open here, and Save writes straight to the real file."></textarea>
+      <div class="note" style="margin-bottom:0">Saving changes the real file on your computer. The page cannot compile: after saving, press F7 in Keil (Keil asks to reload the changed file) and the emulator restarts with the new build by itself.</div>
+    </div>
+  </section>
+
+  <section class="wide">
     <div class="body">
     <details>
       <summary>What this emulates, and what it does not</summary>
@@ -335,7 +361,7 @@ BOARD.buttons.forEach((b, i) => {
   $(b.onboard ? 'obuttons' : 'buttons').append(el('div', { className: 'ledcol' }, d, el('span', { textContent: b.id })));
   b.key = String(i + 1);
 });
-const typing = () => { const a = document.activeElement; return a && (a.id === 'term' || a.tagName === 'INPUT' || a.tagName === 'SELECT'); };
+const typing = () => { const a = document.activeElement; return a && (a.id === 'term' || a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA'); };
 addEventListener('keydown', e => { if (typing() || e.repeat) return; const b = BOARD.buttons.find(q => q.key === e.key); if (b) b.set(true); });
 addEventListener('keyup', e => { const b = BOARD.buttons.find(q => q.key === e.key); if (b && btnEls[b.id].classList.contains('down') && !typing()) b.set(false); });
 
@@ -431,6 +457,20 @@ for (const p of BOARD.pots) {
   const upd = () => { emu.setPot(p.id, s.value / 1000); out.textContent = `${Math.round(s.value / 10)}%  ${emu.potVolts(p.id).toFixed(2)} V`; };
   s.addEventListener('input', upd); upd();
   $('pots').append(el('div', { className: 'pot', title: `${p.label}. Full travel is ${p.maxVolts.toFixed(2)} V, as measured on the real shield.` }, el('span', { textContent: p.id }), s, out));
+}
+for (let n = 0; n < 2; n++) {
+  const sel = el('select', { title: 'Which ADC0 input this slider drives' }, el('option', { value: '', textContent: 'Spare ' + (n + 1) + ': not connected' }));
+  for (let ch = 0; ch <= 23; ch++) if (!BOARD.pots.some(p => p.channel === ch)) sel.append(el('option', { value: ch, textContent: 'ADC0 channel ' + ch + (ch === BOARD.light.channel ? ' (a/b)' : '') }));
+  const s = el('input', { type: 'range', min: 0, max: 3300, value: 1650 }), out = el('span', { className: 'mono' });
+  let cur = '';
+  const upd = () => {
+    if (cur !== '') delete emu.extAnalog[cur];
+    cur = sel.value;
+    if (cur !== '') emu.extAnalog[cur] = s.value / 1000;
+    out.textContent = (s.value / 1000).toFixed(2) + ' V';
+  };
+  sel.addEventListener('change', upd); s.addEventListener('input', upd); upd();
+  $('spares').append(el('div', { className: 'spare' }, sel, s, out));
 }
 $('bounce').addEventListener('change', e => { emu.bounce = e.target.checked; });
 
@@ -697,7 +737,8 @@ $('open').addEventListener('click', async () => {
   } else $('picker').click();
 });
 /* A linked folder: every built program inside it is listed, and the folder is remembered between visits. */
-let dirHandle = null, progList = [];
+let dirHandle = null, progList = [], srcList = [], srcOpen = null, srcSaved = '';
+function setConn(state, text) { $('conn').className = state; $('conn').lastElementChild.textContent = text; $('conn').title = text; }
 const idb = (mode, fn) => new Promise((res, rej) => {
   const o = indexedDB.open('kl28z', 1);
   o.onupgradeneeded = () => o.result.createObjectStore('kv');
@@ -705,16 +746,29 @@ const idb = (mode, fn) => new Promise((res, rej) => {
   o.onsuccess = () => { const tx = o.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r.result); tx.onerror = () => rej(tx.error); };
 });
 async function scanFolder() {
-  const found = [];
+  const found = [], srcs = [];
   const walk = async (dir, rel, depth) => {
     for await (const [name, h] of dir.entries()) {
-      if (h.kind === 'file') { if (/\.(axf|elf)$/i.test(name)) found.push({ path: rel + name, handle: h }); }
+      if (h.kind === 'file') {
+        if (/\.(axf|elf)$/i.test(name)) found.push({ path: rel + name, handle: h });
+        else if (/\.(c|h|s)$/i.test(name) && !/(^|\/)Objects\//i.test(rel)) srcs.push({ path: rel + name, handle: h });
+      }
       else if (depth < 5 && !/^(\.git|node_modules|RTE|DebugConfig|Listings)$/i.test(name)) await walk(h, rel + name + '/', depth + 1);
     }
   };
   await walk(dirHandle, '', 0);
   found.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
   progList = found;
+  srcs.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  srcList = srcs;
+  const ss = $('srcsel'), was = srcOpen && srcOpen.path;
+  ss.textContent = '';
+  ss.append(el('option', { value: '', textContent: srcs.length ? `Choose a file (${srcs.length})` : 'No .c or .h files found' }));
+  srcs.forEach((p, i) => ss.append(el('option', { value: String(i), textContent: p.path })));
+  ss.disabled = !srcs.length;
+  const again = srcs.findIndex(p => p.path === was);
+  if (again >= 0) { ss.value = String(again); srcOpen = srcs[again]; }
+  setConn('on', `Connected: ${dirHandle.name}`);
   const sel = $('progs'), cur = sel.value;
   sel.textContent = '';
   sel.append(el('option', { value: '', textContent: found.length ? `${dirHandle.name}: choose a program (${found.length})` : `${dirHandle.name}: no .axf files found` }));
@@ -726,8 +780,8 @@ async function scanFolder() {
 }
 async function linkFolder(pick) {
   try {
-    if (pick || !dirHandle) dirHandle = await showDirectoryPicker({ id: 'kl28z-labs', mode: 'read' });
-    else if (await dirHandle.requestPermission({ mode: 'read' }) !== 'granted') return;
+    if (pick || !dirHandle) dirHandle = await showDirectoryPicker({ id: 'kl28z-labs', mode: 'readwrite' });
+    else if (await dirHandle.requestPermission({ mode: 'readwrite' }) !== 'granted') return;
     try { await idb('readwrite', st => st.put(dirHandle, 'dir')); } catch (e) {}
     await scanFolder();
     if (!progList.length) banner('No built programs (.axf) were found in that folder. Build a lab in Keil first, then click Rescan.', 'info');
@@ -740,13 +794,55 @@ if (window.showDirectoryPicker) {
     if ($('progs').value === '' || !p) return;
     try { loadFile(await p.handle.getFile(), p.handle); }
     catch (e) { banner('Could not open ' + p.path + ': ' + e.message); }
+    // offer that lab's main.c in the editor if nothing is open yet
+    const lab = p.path.replace(/Objects\/[^/]*$/i, '');
+    const main = srcList.findIndex(q => q.path.startsWith(lab) && /(^|\/)main\.c$/i.test(q.path));
+    if (main >= 0 && !srcOpen) { $('srcsel').value = String(main); openSource(); }
   });
+  const dirty = () => srcOpen && $('code').value !== srcSaved;
+  const showState = () => {
+    const st = $('savestate');
+    st.className = dirty() ? 'dirty' : 'saved';
+    st.textContent = !srcOpen ? '' : dirty() ? 'Unsaved changes' : 'Saved. Press F7 in Keil to build.';
+    $('save').disabled = !dirty();
+  };
+  async function openSource() {
+    const p = srcList[+$('srcsel').value];
+    if ($('srcsel').value === '' || !p) return;
+    if (dirty() && !confirm('Discard the unsaved changes to ' + srcOpen.path + '?')) { $('srcsel').value = String(srcList.indexOf(srcOpen)); return; }
+    try {
+      const text = await (await p.handle.getFile()).text();
+      srcOpen = p; srcSaved = text; $('code').value = text; $('code').disabled = false; $('code').scrollTop = 0;
+      showState(); $('savestate').textContent = '';
+    } catch (e) { banner('Could not open ' + p.path + ': ' + e.message); }
+  }
+  async function saveSource() {
+    if (!dirty()) return;
+    try {
+      const w = await srcOpen.handle.createWritable();
+      await w.write($('code').value); await w.close();
+      srcSaved = $('code').value; showState();
+    } catch (e) { banner('Could not save ' + srcOpen.path + ': ' + e.message); }
+  }
+  $('srcsel').addEventListener('change', openSource);
+  $('save').addEventListener('click', saveSource);
+  $('code').addEventListener('input', showState);
+  $('code').addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveSource(); }
+    else if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '\t'); }
+  });
+  addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  // if Keil (or anything else) changes the open file and there are no unsaved edits here, show the new text
+  setInterval(async () => {
+    if (!srcOpen || dirty()) return;
+    try { const t = await (await srcOpen.handle.getFile()).text(); if (t !== srcSaved && !dirty()) { srcSaved = t; $('code').value = t; } } catch (e) {}
+  }, 2000);
   // a folder linked on an earlier visit: the browser asks once per visit before letting the page read it again
   idb('readonly', st => st.get('dir')).then(async h => {
     if (!h) return;
     dirHandle = h;
-    if (await h.queryPermission({ mode: 'read' }) === 'granted') scanFolder();
-    else { $('link').textContent = `Reconnect "${h.name}"`; $('link').title = 'Your browser asks for permission again each time the page is opened.'; }
+    if (await h.queryPermission({ mode: 'readwrite' }) === 'granted') scanFolder();
+    else { setConn('wait', `Not connected: click Reconnect`); $('link').textContent = `Reconnect "${h.name}"`; $('link').title = 'Your browser asks for permission again each time the page is opened.'; }
   }).catch(() => {});
 } else {
   $('link').disabled = true;
