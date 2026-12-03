@@ -176,7 +176,7 @@
           <g fill="#2a0a0c" stroke="#d9c27a" stroke-width="2"><circle cx="30" cy="30" r="7"/><circle cx="610" cy="30" r="7"/><circle cx="30" cy="370" r="7"/><circle cx="610" cy="370" r="7"/></g>
           <!-- USB sockets -->
           <rect x="0" y="96" width="44" height="50" rx="3" fill="#c9b458" stroke="#6d5f22"/><text x="50" y="118">KL28Z USB</text><text x="50" y="129" class="tiny">not emulated</text>
-          <rect x="0" y="232" width="44" height="50" rx="3" fill="#c9b458" stroke="#6d5f22"/><text x="50" y="254">USB to PC</text><text x="50" y="265" class="tiny">serial port + debugger</text>
+          <rect x="0" y="232" width="44" height="50" rx="3" fill="#c9b458" stroke="#6d5f22"/><text x="50" y="254">USB to PC</text><text x="50" y="265" class="tiny">serial port</text>
           <!-- reset button -->
           <g id="svgSW1" class="sw"><title>SW1: reset</title><rect x="14" y="172" width="34" height="34" rx="4" fill="#d9dce2"/><circle class="cap" cx="31" cy="189" r="10"/></g>
           <text x="54" y="193">Reset</text>
@@ -213,7 +213,7 @@
             <circle id="svgFinger" cx="593" cy="200" r="14" fill="#fff" opacity="0"/>
           </g>
           <text x="593" y="334" text-anchor="middle" class="tiny">TSI0 ch 2 + 3</text>
-          <text x="140" y="170" class="big">FRDM-KL28Z</text>
+          <text x="96" y="92" class="big">FRDM-KL28Z</text>
           <g id="svgPins"></g>
           <g id="svgKeysA"></g>
         </svg>
@@ -525,7 +525,7 @@ const KEYS = [
   ['B', 'A', 584, 62, 'Touch pad', 'TSI0 channels 2 and 3; press and drag'],
   ['C', 'A', 22, 152, 'Reset button (SW1)', 'restarts the program'],
   ['D', 'A', 22, 212, 'USB to PC', 'the serial terminal on this page (LPUART0)'],
-  ['E', 'A', 96, 248, 'Debug system (OpenSDA)', 'on the real board it downloads your program; here you open the .axf'],
+  ['E', 'A', 160, 256, 'Debug system (OpenSDA)', 'on the real board it downloads your program; here you open the .axf'],
   ['F', 'A', 252, 126, 'Target microcontroller', 'MKL28Z512VLL7, the chip your code runs on'],
   ['G', 'A', 392, 104, 'Accelerometer and other sensors', 'FXOS8700CQ and FXAS21002 on I2C, plus the light sensor'],
   ['H', 'A', 392, 258, 'Buttons SW2 and SW3', 'PTA4 (also NMI) and PTE4'],
