@@ -13,7 +13,14 @@ If you change your code, build again in Keil. The page notices the new file and 
 
 ## What's on the page
 
-- **Board**: the RGB LED on the KL28Z.
+- **Board**: a picture of the KL28Z with everything that is on it:
+  - the RGB LED, which lights up like the real one
+  - buttons SW2 and SW3 (keys 6 and 7), and SW1 which resets
+  - a **Light** slider for the light sensor
+  - a **Touch slider** you press and drag
+  - **Tilt** and **Spin** sliders, which the motion sensors (accelerometer and gyroscope) pick up
+  - dots along the edges showing which header pins are high or low
+  - untick "board picture" if you want the small simple view instead
 - **Lab shield**: LEDs 1 to 5, buttons B1 to B5, and the two knobs VR1 and VR2 as sliders.
   - Click and hold a button to press it, or use keys 1 to 5 on your keyboard.
 - **Serial terminal**: this replaces CoolTerm. Click inside it and type.
@@ -33,7 +40,9 @@ If you change your code, build again in Keil. The page notices the new file and 
 
 - It runs your real compiled program, so if it works here it should work on the board.
 - It has been tested with labs 1, 2, 3, 5, 6 and 7. It has not been compared side by side with the real board.
-- It only knows the hardware those labs use: LEDs, buttons, timers, PWM, the ADC and the serial port. Things like I2C and SPI are not there.
+- It has the parts on the board and most of the chip: LEDs, buttons, timers, PWM, ADC, DAC, serial, I2C sensors, touch, clock (RTC) and the watchdog. USB and a few rarely used parts are not there.
+- Careful with SW2: on the real board it is also the "NMI" pin until your code sets it up as a normal button, and the emulator copies that.
+- If your program leaves the watchdog on and never feeds it, the board restarts about once a second. Same here.
 - It pauses when the browser tab is in the background.
 - Only global variables can be watched, not ones declared inside a function.
 
