@@ -10,6 +10,8 @@ for (const name of ['core.js', 'editor.js']) {
   out = out.replace(tag, () => '<script>\n' + code + '</script>');
 }
 fs.writeFileSync(path.join(__dirname, 'KL28Z Emulator.html'), out);
+// the same page again as index.html, so the repository can be served as a website (GitHub Pages)
+fs.writeFileSync(path.join(__dirname, 'index.html'), out);
 console.log('Wrote KL28Z Emulator.html', (out.length / 1024).toFixed(0) + ' KB');
 // Optional: node build.js --selftest <file.axf> writes a page that loads that program by itself (used for automated checks)
 const i = process.argv.indexOf('--selftest');
