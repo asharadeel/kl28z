@@ -40,7 +40,7 @@ The white letters on the drawings mean:
 | F | Target microcontroller | The chip your code runs on. It shows the clock speed. |
 | G | Accelerometer and other sensors | Move the **Tilt** and **Spin** sliders and your code reads the change over I2C. The **Light** slider is the light sensor. |
 | H | Buttons SW2 and SW3 | Click them, or press keys 6 and 7. |
-| J | Headers | The dots show which pins are high (green), low (blue) or PWM (yellow). |
+| J | Headers | The dots show which pins are high (green), low (black) or PWM (orange). |
 
 **On the lab shield (the green board)**
 
