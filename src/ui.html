@@ -6,80 +6,99 @@
 <title>KL28Z Emulator</title>
 <style>
   :root {
-    --bg: #13151a; --card: #1c1f26; --line: #2c313b; --text: #e7e9ee; --dim: #9aa3b2;
-    --accent: #4aa3ff; --warn: #f0b429; --err: #ff6b6b; --ok: #4cd08a; --pcb: #10231c; --pcb-line: #1f4335;
+    --bg: #0e1013; --card: #15181d; --inset: #0f1216; --line: #2a2f38; --line2: #3a404b; --text: #e6e8ec; --dim: #8f97a5; --soft: #c3c9d3;
+    --accent: #3d9bff; --warn: #e8b23a; --err: #ff6b6b; --ok: #4cd08a; --r: 3px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13.5px/1.45 "Segoe UI", system-ui, sans-serif; }
   button, select, input { font: inherit; color: inherit; }
-  button { background: #2a2f3a; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
-  button:hover { background: #343a47; }
-  button:disabled { opacity: .45; cursor: default; }
-  button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
-  select, input[type=text] { background: #12141a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--bg); z-index: 5; }
-  header h1 { font-size: 16px; margin: 0 8px 0 0; }
-  #file { color: var(--dim); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  button { background: #1d2127; border: 1px solid var(--line2); border-radius: var(--r); padding: 5px 12px; cursor: pointer; }
+  button:hover { background: #262b33; }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+  button.primary:hover { background: #5aabff; }
+  select, input[type=text] { background: var(--inset); border: 1px solid var(--line2); border-radius: var(--r); padding: 5px 8px; }
+  input[type=range] { accent-color: var(--accent); }
+  input[type=checkbox] { accent-color: var(--accent); vertical-align: -2px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #12151a; z-index: 5; }
+  header h1 { font-size: 14px; margin: 0 6px 0 0; letter-spacing: .04em; text-transform: uppercase; }
+  header h1::before { content: ""; display: inline-block; width: 9px; height: 9px; background: var(--accent); margin-right: 8px; }
+  .group { display: flex; gap: 6px; align-items: center; }
+  #progs { max-width: 260px; }
+  #file { color: var(--dim); max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
   #status { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; }
-  #banner { display: none; margin: 12px 16px 0; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--err); background: #2a1616; }
-  #banner.info { border-color: var(--accent); background: #13202e; }
-  main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(340px, 1fr); gap: 14px; padding: 14px 16px 30px; max-width: 1400px; margin: 0 auto; }
+  #banner { display: none; margin: 12px 16px 0; padding: 9px 12px; border-radius: var(--r); border: 1px solid var(--err); border-left-width: 4px; background: #241416; }
+  #banner.info { border-color: var(--accent); background: #101c2a; }
+  main { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(340px, 1fr); gap: 12px; padding: 12px 16px 30px; max-width: 1440px; margin: 0 auto; align-items: start; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; min-width: 0; }
-  section h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 10px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); min-width: 0; }
+  section > h2 { display: flex; align-items: center; gap: 10px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); background: #181c22; font-weight: 600; }
+  section > h2 small { text-transform: none; letter-spacing: 0; color: var(--dim); font-weight: 400; font-size: 12px; }
+  section > .body { padding: 12px; }
   .wide { grid-column: 1 / -1; }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   .dim { color: var(--dim); }
-  #drop { grid-column: 1 / -1; border: 2px dashed var(--line); border-radius: 12px; padding: 34px; text-align: center; color: var(--dim); }
+  .seg { display: inline-flex; margin-left: auto; }
+  .seg button { border-radius: 0; padding: 3px 12px; font-size: 12px; text-transform: none; letter-spacing: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: var(--r) 0 0 var(--r); margin-left: 0; }
+  .seg button:last-child { border-radius: 0 var(--r) var(--r) 0; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; position: relative; }
+  #drop { grid-column: 1 / -1; border: 1px dashed var(--line2); border-radius: var(--r); padding: 22px; color: var(--dim); background: var(--card); }
   #drop b { color: var(--text); }
+  #drop ol { margin: 8px 0 0; padding-left: 22px; }
+  #drop li { margin: 3px 0; }
   body.dragging #drop, body.dragging main { outline: 2px dashed var(--accent); outline-offset: -6px; }
 
-  .pcb { background: var(--pcb); border: 1px solid var(--pcb-line); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
-  .pcb h3 { margin: 0 0 12px; font-size: 12px; color: #9fd3bd; font-weight: 600; letter-spacing: .05em; }
-  .mcu { display: flex; align-items: center; gap: 18px; }
-  .chip { width: 92px; height: 92px; background: #0b0d10; border: 1px solid #333; border-radius: 4px; display: grid; place-items: center; font-size: 10px; color: #777; text-align: center; }
-  .led { width: 26px; height: 26px; border-radius: 50%; background: #2b2f36; border: 1px solid #000; transition: background .05s, box-shadow .05s; }
-  #rgb { width: 40px; height: 40px; }
-  .ledcol { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #b9d8cc; }
-  .strip { display: flex; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
-  .btn { width: 46px; height: 46px; border-radius: 50%; background: #3a3f4a; border: 3px solid #14171c; box-shadow: 0 3px 0 #000; user-select: none; touch-action: none; padding: 0; }
-  .btn.down { transform: translateY(3px); box-shadow: none; background: var(--accent); }
-  .pot { display: grid; grid-template-columns: 44px 1fr 150px; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; color: #b9d8cc; }
+  .pcb { background: var(--inset); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; }
+  .pcb:last-child { margin-bottom: 0; }
+  .pcb h3 { margin: 0 0 10px; font-size: 11.5px; color: var(--soft); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .mcu { display: flex; align-items: center; gap: 18px; margin-bottom: 4px; }
+  .chip { width: 92px; height: 92px; background: #08090b; border: 1px solid #3a3f48; border-radius: 2px; display: grid; place-items: center; font-size: 10px; color: #7d8592; text-align: center; }
+  .led { width: 24px; height: 24px; border-radius: 50%; background: #2b2f36; border: 1px solid #000; transition: background .05s, box-shadow .05s; }
+  #rgb { width: 38px; height: 38px; }
+  .ledcol { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); }
+  .strip { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+  .btn { width: 42px; height: 42px; border-radius: 4px; background: #2c313a; border: 1px solid #4a515d; box-shadow: 0 3px 0 #000; user-select: none; touch-action: none; padding: 0; position: relative; }
+  .btn::after { content: ""; position: absolute; inset: 9px; border-radius: 50%; background: #14171b; }
+  .btn.down { transform: translateY(3px); box-shadow: none; }
+  .btn.down::after { background: var(--accent); }
+  .pot { display: grid; grid-template-columns: 44px 1fr 130px; align-items: center; gap: 10px; margin-top: 6px; font-size: 13px; color: var(--soft); }
   .pot input { width: 100%; }
   .pot span { font-variant-numeric: tabular-nums; text-align: right; }
-
-  .pcb h3 label { float: right; font-weight: 400; letter-spacing: 0; cursor: pointer; }
-  #boardwrap { perspective: 1100px; margin-bottom: 10px; }
+  #boardwrap { perspective: 1100px; margin-bottom: 8px; }
   #board { width: 100%; height: auto; display: block; transition: transform .12s; user-select: none; }
-  #board text { font: 11px system-ui, "Segoe UI", sans-serif; fill: #cfd6df; pointer-events: none; }
+  #board text { font: 11px "Segoe UI", system-ui, sans-serif; fill: #cfd6df; pointer-events: none; }
   #board text.big { font-size: 18px; font-weight: 700; letter-spacing: .08em; fill: #e9edf2; }
   #board text.tiny { font-size: 8.5px; fill: #aab3c0; }
   #board .sw { cursor: pointer; }
   #board .sw .cap { fill: #23262c; }
   #board .sw.down .cap { fill: var(--accent); }
   #board #svgTouch { cursor: pointer; touch-action: none; }
-  .note { font-size: 12px; color: #8fb3a4; margin: 4px 0 10px; }
-  .sens { display: grid; grid-template-columns: 92px 1fr 128px; align-items: center; gap: 8px 10px; font-size: 13px; color: #b9d8cc; margin-top: 8px; }
+  .note { font-size: 12px; color: var(--dim); margin: 4px 0 10px; }
+  .sens { display: grid; grid-template-columns: 92px 1fr 118px; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--soft); margin-top: 10px; }
   .sens input[type=range] { width: 100%; }
   .sens span.mono { text-align: right; font-size: 12px; }
-  #touchpad { height: 26px; border-radius: 13px; background: linear-gradient(90deg, #2f7d5f, #9fd3bd); position: relative; cursor: pointer; touch-action: none; }
-  #touchpad i { position: absolute; top: 3px; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: #fff; display: none; pointer-events: none; }
-  #readout { margin-top: 10px; font-size: 12px; color: #b9d8cc; white-space: pre-wrap; }
+  #touchpad { height: 22px; border-radius: 2px; border: 1px solid var(--line2); background: linear-gradient(90deg, #a8842f, #c7a34a); position: relative; cursor: pointer; touch-action: none; }
+  #touchpad i { position: absolute; top: 2px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: #fff; display: none; pointer-events: none; }
+  #readout { margin-top: 10px; font-size: 12px; color: var(--soft); white-space: pre-wrap; }
+  #sensbox { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  #sensbox > summary { color: var(--soft); font-size: 12.5px; }
 
-  #term { height: 300px; overflow-y: auto; background: #0b0d10; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: 13px/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; outline: none; cursor: text; }
+  #term { height: 300px; overflow-y: auto; background: #08090b; border: 1px solid var(--line); border-radius: var(--r); padding: 10px; font: 13px/1.4 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; word-break: break-all; outline: none; cursor: text; }
   #term:focus { border-color: var(--accent); }
   #term .cursor { display: inline-block; width: 8px; height: 15px; background: var(--dim); vertical-align: text-bottom; }
   #term:focus .cursor { background: var(--accent); }
   table { border-collapse: collapse; width: 100%; font-size: 13px; }
-  td, th { text-align: left; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--dim); font-weight: 500; }
+  td, th { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
   .mono { font-family: Consolas, "Cascadia Mono", monospace; font-variant-numeric: tabular-nums; }
   .num { text-align: right; }
-  #regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 16px; }
+  #regs { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--inset); }
+  #regs div { padding: 3px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; white-space: pre; }
   #log { max-height: 220px; overflow-y: auto; font-size: 13px; }
-  #log div { padding: 3px 0; border-bottom: 1px solid var(--line); }
-  #log .warn { color: var(--warn); } #log .error { color: var(--err); } #log time { color: var(--dim); margin-right: 8px; }
-  .chip-x { display: inline-flex; gap: 6px; align-items: center; background: #2a2f3a; border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 12px; }
+  #log div { padding: 4px 0 4px 8px; border-bottom: 1px solid var(--line); border-left: 3px solid transparent; }
+  #log .warn { border-left-color: var(--warn); } #log .error { border-left-color: var(--err); color: #ffb3b3; } #log time { color: var(--dim); margin-right: 8px; font-family: Consolas, monospace; font-size: 12px; }
+  .chip-x { display: inline-flex; gap: 6px; align-items: center; background: #1d2127; border: 1px solid var(--line2); border-radius: var(--r); padding: 1px 2px 1px 8px; font-size: 12px; }
   .chip-x button { border: 0; background: none; padding: 0 6px; }
   details { color: var(--dim); } details summary { cursor: pointer; }
   details ul { margin: 6px 0; padding-left: 20px; }
@@ -88,11 +107,17 @@
 <body>
 <header>
   <h1>KL28Z Emulator</h1>
-  <button id="open" class="primary">Open program…</button>
+  <div class="group">
+    <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program…</button>
+    <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Link folder…</button>
+    <select id="progs" hidden title="Programs found in the linked folder"></select>
+  </div>
   <span id="file">no program loaded</span>
-  <button id="run" disabled>Run</button>
-  <button id="step" disabled title="Run one instruction">Step</button>
-  <button id="reset" disabled title="Same as the board's reset button">Reset</button>
+  <div class="group">
+    <button id="run" disabled>Run</button>
+    <button id="step" disabled title="Run one instruction">Step</button>
+    <button id="reset" disabled title="Same as the board's reset button">Reset</button>
+  </div>
   <label class="dim">Speed
     <select id="speed">
       <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="1" selected>1× (real time)</option>
@@ -107,15 +132,21 @@
 
 <main>
   <div id="drop">
-    <b>Drop your program here</b>, or use “Open program…”.<br>
-    Build the lab in Keil as usual, then pick the <span class="mono">.axf</span> file from the project's <span class="mono">Objects</span> folder
-    (for example <span class="mono">Objects\Lab7.axf</span>). <span class="mono">.hex</span> and <span class="mono">.bin</span> also work.
+    <b>Start here</b>
+    <ol>
+      <li>Build your lab in Keil as usual (F7).</li>
+      <li>Click <b>Open program…</b> and pick the <span class="mono">.axf</span> file in the project's <span class="mono">Objects</span> folder, or drop it on this page.
+        Or click <b>Link folder…</b> once, pick the folder that holds all your labs, and choose a lab from the list.</li>
+      <li>It runs straight away. Build again in Keil and the page reloads the new program by itself.</li>
+    </ol>
   </div>
 
   <section>
-    <h2>Board</h2>
+    <h2>Board <span class="seg" id="mode"><button data-m="picture" title="A drawing of the whole board with everything on it">Board picture</button><button data-m="simple" title="Only the LEDs, buttons and knobs">Simple</button></span></h2>
+    <div class="body">
     <div class="pcb">
-      <h3>FRDM-KL28Z <label title="Show a drawing of the whole board with live pins"><input type="checkbox" id="adv" checked> board picture</label></h3>
+      <h3>FRDM-KL28Z</h3>
+      <div class="note" id="modehint"></div>
       <div id="boardwrap">
         <svg id="board" viewBox="0 0 640 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Drawing of the FRDM-KL28Z board">
           <defs>
@@ -172,7 +203,8 @@
         <div class="chip">MKL28Z512<br>Cortex-M0+</div>
         <div class="ledcol"><div class="led" id="rgb"></div><span>RGB LED</span></div>
       </div>
-      <div class="row" style="color:#b9d8cc; font-size:13px; margin-top:8px"><div class="strip" id="obuttons" style="margin:0"></div><span class="mono" id="rgbtxt"></span></div>
+      <div class="row" style="font-size:13px; margin-top:8px"><div class="strip" id="obuttons" style="margin:0"></div><span class="mono dim" id="rgbtxt"></span></div>
+      <details id="sensbox"><summary>On-board sensors: light, touch, tilt, spin</summary>
       <div class="sens">
         <span title="Ambient light sensor on PTD5 (ADC0 channel 6b)">Light</span><input type="range" id="light" min="0" max="100" value="60"><span class="mono" id="lightv"></span>
         <span title="Capacitive touch slider on TSI0 channels 2 and 3. Press and drag.">Touch slider</span><div id="touchpad"><i></i></div><span class="mono" id="touchv">not touched</span>
@@ -181,21 +213,24 @@
         <span title="Spins the board flat on the desk. Read by the gyroscope. Springs back to zero when released.">Spin</span><input type="range" id="spin" min="-250" max="250" value="0"><span class="mono" id="spinv"></span>
       </div>
       <div class="mono" id="readout"></div>
+      </details>
     </div>
     <div class="pcb">
-      <h3>LAB SHIELD</h3>
+      <h3>Lab shield</h3>
       <div class="strip" id="leds"></div>
       <div class="strip" id="buttons"></div>
       <div id="pots"></div>
-      <div class="row" style="margin-top:12px; color:#b9d8cc; font-size:13px">
+      <div class="row" style="margin-top:12px; font-size:13px">
         <label title="Makes B1 to B4 flicker for about a millisecond when pressed or released, like real switches. B5 has hardware debounce."><input type="checkbox" id="bounce"> contact bounce on B1–B4</label>
         <span class="dim">Keys 1–5 press B1–B5; 6 and 7 press SW2 and SW3.</span>
       </div>
     </div>
+    </div>
   </section>
 
   <section>
-    <h2>Serial terminal <span class="dim" style="text-transform:none; letter-spacing:0">— LPUART0, the board's USB serial port</span></h2>
+    <h2>Serial terminal <small>LPUART0, the board's USB serial port (replaces CoolTerm)</small></h2>
+    <div class="body">
     <div id="term" tabindex="0"></div>
     <div class="row" style="margin-top:10px">
       <label class="dim">Baud <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></label>
@@ -204,10 +239,12 @@
       <button id="clear">Clear</button>
       <span class="dim" id="termhint">Click the terminal and type.</span>
     </div>
+    </div>
   </section>
 
   <section>
-    <h2>Watch variables</h2>
+    <h2>Watch variables <small>live values of your globals</small></h2>
+    <div class="body">
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="watchname" list="varlist" placeholder="global variable name" size="22">
       <datalist id="varlist"></datalist>
@@ -215,10 +252,12 @@
       <span class="dim">Global and static variables only.</span>
     </div>
     <table id="watch"><thead><tr><th>Name</th><th class="num">Value</th><th class="num">Hex</th><th>Show as</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
   </section>
 
   <section>
-    <h2>Processor</h2>
+    <h2>Processor <small>where the program is now</small></h2>
+    <div class="body">
     <div id="cpuline" style="margin-bottom:8px"></div>
     <div id="regs" class="mono"></div>
     <div class="row" style="margin-top:10px">
@@ -227,19 +266,25 @@
       <button id="bpadd">Pause at function</button>
       <span id="bps" class="row"></span>
     </div>
+    </div>
   </section>
 
   <section>
-    <h2>Pins in use</h2>
+    <h2>Pins in use <small>how your code has set up each pin</small></h2>
+    <div class="body">
     <table id="pins"><thead><tr><th>Pin</th><th>Configured as</th><th>Level</th><th>Connected to</th></tr></thead><tbody></tbody></table>
+    </div>
   </section>
 
   <section>
-    <h2>Messages</h2>
+    <h2>Messages <small>mistakes that would break the real board</small></h2>
+    <div class="body">
     <div id="log"><div class="dim">Warnings about things that would go wrong on the real board appear here.</div></div>
+    </div>
   </section>
 
   <section class="wide">
+    <div class="body">
     <details>
       <summary>What this emulates, and what it does not</summary>
       <ul>
@@ -251,6 +296,7 @@
         <li>The emulator pauses while this browser tab is in the background.</li>
       </ul>
     </details>
+    </div>
   </section>
 </main>
 
@@ -323,9 +369,18 @@ function renderBoardPins() {
   }
 }
 $('svgSW1').addEventListener('click', () => $('reset').click());
-$('adv').checked = localStorage.getItem('kl28z-adv') !== '0';
-function showView() { const a = $('adv').checked; $('boardwrap').style.display = a ? '' : 'none'; $('simple').style.display = a ? 'none' : ''; }
-$('adv').addEventListener('change', () => { try { localStorage.setItem('kl28z-adv', $('adv').checked ? '1' : '0'); } catch (e) {} showView(); });
+let mode = 'picture';
+try { if (localStorage.getItem('kl28z-mode') === 'simple') mode = 'simple'; } catch (e) {}
+function showView() {
+  const pic = mode === 'picture';
+  $('boardwrap').style.display = pic ? '' : 'none'; $('simple').style.display = pic ? 'none' : '';
+  $('sensbox').open = pic;
+  $('modehint').textContent = pic
+    ? 'The whole board. Click its buttons, drag the touch slider, and watch the header pins change.'
+    : 'Just the essentials: the RGB LED and the two board buttons. Open the sensors below if you need them.';
+  for (const b of $('mode').children) b.classList.toggle('on', b.dataset.m === mode);
+}
+for (const b of $('mode').children) b.addEventListener('click', () => { mode = b.dataset.m; try { localStorage.setItem('kl28z-mode', mode); } catch (e) {} showView(); });
 showView();
 
 function setTouch(v) {
@@ -641,6 +696,62 @@ $('open').addEventListener('click', async () => {
     } catch (e) { if (e.name !== 'AbortError') $('picker').click(); }
   } else $('picker').click();
 });
+/* A linked folder: every built program inside it is listed, and the folder is remembered between visits. */
+let dirHandle = null, progList = [];
+const idb = (mode, fn) => new Promise((res, rej) => {
+  const o = indexedDB.open('kl28z', 1);
+  o.onupgradeneeded = () => o.result.createObjectStore('kv');
+  o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const tx = o.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r.result); tx.onerror = () => rej(tx.error); };
+});
+async function scanFolder() {
+  const found = [];
+  const walk = async (dir, rel, depth) => {
+    for await (const [name, h] of dir.entries()) {
+      if (h.kind === 'file') { if (/\.(axf|elf)$/i.test(name)) found.push({ path: rel + name, handle: h }); }
+      else if (depth < 5 && !/^(\.git|node_modules|RTE|DebugConfig|Listings)$/i.test(name)) await walk(h, rel + name + '/', depth + 1);
+    }
+  };
+  await walk(dirHandle, '', 0);
+  found.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+  progList = found;
+  const sel = $('progs'), cur = sel.value;
+  sel.textContent = '';
+  sel.append(el('option', { value: '', textContent: found.length ? `${dirHandle.name}: choose a program (${found.length})` : `${dirHandle.name}: no .axf files found` }));
+  found.forEach((p, i) => sel.append(el('option', { value: String(i), textContent: p.path.replace(/\/Objects\//i, ' / ') })));
+  if (found.some((p, i) => String(i) === cur)) sel.value = cur;
+  sel.hidden = false;
+  $('link').textContent = 'Rescan';
+  $('link').title = `Linked to the folder "${dirHandle.name}". Click to look for new programs. Shift+click to link a different folder.`;
+}
+async function linkFolder(pick) {
+  try {
+    if (pick || !dirHandle) dirHandle = await showDirectoryPicker({ id: 'kl28z-labs', mode: 'read' });
+    else if (await dirHandle.requestPermission({ mode: 'read' }) !== 'granted') return;
+    try { await idb('readwrite', st => st.put(dirHandle, 'dir')); } catch (e) {}
+    await scanFolder();
+    if (!progList.length) banner('No built programs (.axf) were found in that folder. Build a lab in Keil first, then click Rescan.', 'info');
+  } catch (e) { if (e.name !== 'AbortError') banner('Could not read that folder: ' + e.message); }
+}
+if (window.showDirectoryPicker) {
+  $('link').addEventListener('click', e => linkFolder(e.shiftKey));
+  $('progs').addEventListener('change', async () => {
+    const p = progList[+$('progs').value];
+    if ($('progs').value === '' || !p) return;
+    try { loadFile(await p.handle.getFile(), p.handle); }
+    catch (e) { banner('Could not open ' + p.path + ': ' + e.message); }
+  });
+  // a folder linked on an earlier visit: the browser asks once per visit before letting the page read it again
+  idb('readonly', st => st.get('dir')).then(async h => {
+    if (!h) return;
+    dirHandle = h;
+    if (await h.queryPermission({ mode: 'read' }) === 'granted') scanFolder();
+    else { $('link').textContent = `Reconnect "${h.name}"`; $('link').title = 'Your browser asks for permission again each time the page is opened.'; }
+  }).catch(() => {});
+} else {
+  $('link').disabled = true;
+  $('link').title = 'Linking a folder needs Chrome or Edge.';
+}
 $('picker').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0], null); e.target.value = ''; });
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
