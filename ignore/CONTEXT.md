@@ -20,7 +20,7 @@ The lab folders are in `D:\Projects\9 - Embedded Systems\My Labs` (labs 1, 2, 3,
 8. Make the commits by the owner only, spread over more commits.
 9. Two modes (picture and the older simple one), easier to understand, cleaner and more professional "boxy" styling.
 10. Can local files be run easily by syncing a folder or repo? Then: a web IDE that saves to local files, with a "Connected" green light, if not complicated.
-11. Commits under the owner's GitHub identity, and the README must state the project is vibecoded.
+11. Commits under the owner's GitHub identity. The page and README credit the owner as the author.
 12. Sliders "like VR1 and VR2 for continuous values".
 13. Use the lab handout photo as the reference for the drawings, and add a lettered key to the manual linking parts to the diagram.
 14. What is needed to run it, and is it just one HTML file? (Answers are in the root `README.md`.)

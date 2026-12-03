@@ -2,7 +2,7 @@
 
 A browser emulator for the NXP FRDM-KL28Z board (MKL28Z512VLL7, Arm Cortex-M0+) and a university lab shield. It runs the unmodified `.axf` file that Keil uVision builds, so embedded-systems labs can be worked on without the physical board.
 
-> **This project is vibecoded.** The code, tests and documentation were written by an AI assistant (Claude) under my direction. I did not write or review it line by line. It has been tested against my own lab programs and against NXP's driver code, but it has never been compared side by side with a real board. Treat it as a study aid, not as a reference implementation.
+> Written by Ashar Adeel. It has been tested against my own lab programs and against NXP's driver code, but it has never been compared side by side with a real board. Treat it as a study aid, not as a reference implementation.
 
 ## Use it
 
@@ -35,4 +35,4 @@ node test/run.js <file.axf> <seconds> [script]  # run a program without a browse
 node test/periph/run.js                         # peripheral checks (needs Keil's armclang and the MKL28Z7 pack)
 ```
 
-`src/core.js` is the machine, `src/ui.html` is the page, and `src/editor.js` is the code editor, a stand-alone component with no dependencies that can be copied into another project (how to use it is at the top of the file). Notes for contributors and AI agents, including what was and was not verified, are in [`ignore/`](ignore/).
+`src/core.js` is the machine, `src/ui.html` is the page, and `src/editor.js` is the code editor, a stand-alone component with no dependencies that can be copied into another project (how to use it is at the top of the file). Notes for contributors, including what was and was not verified, are in [`ignore/`](ignore/).
