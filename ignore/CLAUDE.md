@@ -52,6 +52,8 @@ The lab programs live in `D:\Projects\9 - Embedded Systems\My Labs\<lab folder>\
 - **Peripherals** are small classes with `read(off)`, `write(off, v)` and `reset()`, mapped by 4 KB page in `emu.devices`. Access is always done as 32-bit; `ioRead`/`ioWrite` handle byte and halfword access.
 - **Clocks**: `Scg` gives the core clock; `emu.funcClk(pcc, index)` gives a peripheral's function clock from its PCC entry. Any write that can change a clock goes through `emu.clockUpdate()`, which settles and reschedules the timers.
 - **Board wiring** (which LED, button and pot is on which pin) is the `BOARD` table at the top of `core.js`. Both the page and the tests read it.
+- **Page features outside the core** (`ui.html`): the Board picture / Simple mode switch (`showView`), the two SVG drawings with lettered labels (the `KEYS` table also fills the "What is what" legend; keep `ignore/README.md` and the root `README.md` in step with it), the linked folder (File System Access API, handle kept in IndexedDB, read-write permission), the program list and the code editor that saves source files. Linking a folder and saving cannot be driven by `test/browser.js` because the browser's folder picker needs a person; that path has not been exercised automatically.
+- `emu.extAnalog[channel] = volts` feeds a voltage to any ADC channel (the page's spare sliders).
 - **Warnings**: `emu.warnOnce(key, text)` reports things that would go wrong on the real board, such as using a port with its clock gate off. Write them for a student to read.
 
 ## Adding a peripheral
@@ -97,6 +99,8 @@ Assumptions that came from memory or inference, not from a document or the hardw
 - The light sensor reads a higher voltage in brighter light.
 - LPTMR clock choice 0 is the 8 MHz slow IRC.
 - The Arduino header table (`BOARD.header`) was rebuilt from the user guide and matches the lab shield wiring, but not every pin was confirmed.
+- Shield LED polarity: the course driver code (`led.c`) says active low and the emulator follows it; the handout photo labels them active high. The page has a switch.
+- The shield's LCD, rotary encoder and VR3 are drawn but not emulated: no lab so far uses them and their pins are not known.
 - The gyroscope is on the schematic; whether it is fitted on every board is not known.
 - Touch counts follow a physical formula with a 20 pF pad; real counts will differ in size, not in behaviour.
 
