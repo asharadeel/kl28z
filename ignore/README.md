@@ -65,6 +65,7 @@ Under the VR sliders there are two **spare** sliders. Pick an ADC channel for on
 - **Messages**: warnings about mistakes that would break the real board, like forgetting to turn on a port's clock.
 - **Controls** are in the column on the left of the page.
 - **Config → Windows** (left column, under Run): tick or untick a window to show or hide it, like the View menu in Keil. The page remembers your choice. The serial terminal is the last window, at the bottom.
+- **Version**: the number under the title (for example 1.49) goes up with every change. If a downloaded copy shows a lower number than the website, download it again.
 - **Download HTML file** (bottom left, only on the website): saves the whole emulator as one file you can open without the internet. It asks for a password the first time.
 - **Clear cache** (bottom left): makes the page forget the linked folder, your settings, the watch lists and the download password. Files on your computer are not touched.
 - **Unlink**: the button under Open folder makes the page forget the folder. Nothing on your computer is deleted.

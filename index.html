@@ -50,6 +50,7 @@
   #conn i { width: 9px; height: 9px; border-radius: 50%; background: #4a514b; flex: none; }
   #conn.on { color: var(--white); } #conn.on i { background: var(--green); box-shadow: 0 0 8px var(--green); }
   #conn.wait i { background: var(--red); }
+  #version { margin-top: -14px; font-size: 12px; color: var(--muted); }
   #page { min-width: 0; }
   section[hidden] { display: none; }
   .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
@@ -158,6 +159,7 @@
 <body>
 <header>
   <h1>kl28z<span class="caret"></span> <span>emulator</span></h1>
+  <div id="version" title="The last number goes up by one with every change, so you can tell whether a downloaded copy is out of date">version 1.49</div>
   <div class="group">
     <b>Program</b>
     <div class="line">
@@ -407,7 +409,7 @@
     </div>
   </section>
 </main>
-<footer><p>kl28z_ emulator · written by Ashar Adeel · <a href="https://github.com/asharadeel/kl28z">github.com/asharadeel/kl28z</a></p></footer>
+<footer><p>kl28z_ emulator 1.49 · written by Ashar Adeel · <a href="https://github.com/asharadeel/kl28z">github.com/asharadeel/kl28z</a></p></footer>
 
 </div>
 
@@ -3496,6 +3498,7 @@ for (const [key, name, keil] of WINDOWS) {
 /* For other tools. A page on the web cannot be reached from outside the browser, but anything that can run script in this tab
    (a browser extension, browser automation, the DevTools console) can drive the emulator through window.kl28z. */
 window.kl28z = {
+  version: '1.49',
   load: (arrayBuffer, name) => loadBuffer(arrayBuffer, name || 'program.axf', false),
   run: () => setRunning(true), pause: () => setRunning(false), reset: () => $('reset').click(),
   press: (id, down) => emu.press(id, down !== false), release: id => emu.press(id, false),
