@@ -10,7 +10,7 @@ A browser emulator for the NXP FRDM-KL28Z board (MKL28Z512VLL7, Arm Cortex-M0+) 
 2. Click **Open program…** and pick the `.axf` from your Keil project's `Objects` folder, or drag it onto the page.
 3. The program starts running. Rebuild in Keil and the page reloads it by itself.
 
-**Link folder…** lets you pick the folder that holds all your labs once. Every built program in it is then listed in a drop-down, the page remembers the folder, and a green **Connected** light shows it is linked. The built-in **Code editor** can open and save the `.c` and `.h` files in that folder. The page cannot compile: after saving, build in Keil (F7).
+**Link folder…** lets you pick the folder that holds all your labs once. Every built program in it is then listed in a drop-down, the page remembers the folder, and a green **Connected** light shows it is linked. The built-in **Code editor** shows that folder's `.c` and `.h` files as a folder tree on the left, colours the C code, and saves to the real files (Ctrl+S). The page cannot compile: after saving, build in Keil (F7).
 
 ## What is on the page
 
@@ -35,4 +35,4 @@ node test/run.js <file.axf> <seconds> [script]  # run a program without a browse
 node test/periph/run.js                         # peripheral checks (needs Keil's armclang and the MKL28Z7 pack)
 ```
 
-`src/core.js` is the machine and `src/ui.html` is the page. Notes for contributors and AI agents, including what was and was not verified, are in [`ignore/`](ignore/).
+`src/core.js` is the machine, `src/ui.html` is the page, and `src/editor.js` is the code editor, a stand-alone component with no dependencies that can be copied into another project (how to use it is at the top of the file). Notes for contributors and AI agents, including what was and was not verified, are in [`ignore/`](ignore/).
