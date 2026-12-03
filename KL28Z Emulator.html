@@ -144,6 +144,7 @@
   <div class="group">
     <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program…</button>
     <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Link folder…</button>
+    <button id="unlink" hidden title="Forget the linked folder. Nothing on your computer is deleted.">Unlink</button>
     <select id="progs" hidden title="Programs found in the linked folder"></select>
     <span id="conn" title="Shows whether the page is connected to a folder on this computer"><i></i><span>No folder linked</span></span>
   </div>
@@ -2543,7 +2544,7 @@ else root.KL28Z = api;
      ed.setFiles(['lab1/src/main.c', 'lab1/inc/led.h']);       // paths use "/" and become the folder tree
      await ed.open('lab1/src/main.c');
 
-   Also: ed.save(), ed.dirty, ed.path, ed.value, ed.reloadIfClean(), ed.setStatus(text, 'ok' | 'err').
+   Also: ed.save(), ed.close(), ed.dirty, ed.path, ed.value, ed.reloadIfClean(), ed.setStatus(text, 'ok' | 'err').
    Keys: Ctrl+S save, Tab / Shift+Tab indent, Enter keeps the indent, Ctrl+/ comments lines.
    Colours come from CSS variables on the host element: --ce-bg, --ce-panel, --ce-line, --ce-text, --ce-muted,
    --ce-accent, --ce-danger, and for the code --ce-kw, --ce-type, --ce-fn, --ce-str, --ce-num, --ce-com, --ce-pre. */
@@ -2682,6 +2683,14 @@ class CodeEditor {
     const parts = path.split('/');
     for (let i = 1; i < parts.length; i++) this.openDirs.add(parts.slice(0, i).join('/'));
     this.ta.scrollTop = 0; this.ta.scrollLeft = 0; this.ta.setSelectionRange(0, 0);
+    this.setStatus(''); this.renderTree(); this.refresh();
+    return true;
+  }
+
+  /* Close the open file. Asks first if there are unsaved changes; returns false if the user keeps them. */
+  close() {
+    if (this.dirty && !confirm('Discard the unsaved changes to ' + this.path + '?')) return false;
+    this.path = null; this.saved = ''; this.ta.value = '';
     this.setStatus(''); this.renderTree(); this.refresh();
     return true;
   }
@@ -3302,6 +3311,7 @@ async function scanFolder() {
   if (found.some((p, i) => String(i) === cur)) sel.value = cur;
   sel.hidden = false;
   $('link').textContent = 'Rescan';
+  $('unlink').hidden = false;
   $('link').title = `Linked to the folder "${dirHandle.name}". Click to look for new programs. Shift+click to link a different folder.`;
 }
 async function linkFolder(pick) {
@@ -3325,12 +3335,21 @@ if (window.showDirectoryPicker) {
     const main = [...srcFiles.keys()].find(q => q.startsWith(lab) && /(^|\/)main\.c$/i.test(q));
     if (main && editor.path === null) editor.open(main);
   });
+  // Unlink: forget the folder, so the page is back to having none. The running program is left alone.
+  $('unlink').addEventListener('click', async () => {
+    if (!editor.close()) return;
+    try { await idb('readwrite', st => st.delete('dir')); } catch (e) {}
+    dirHandle = null; progList = []; srcFiles.clear(); editor.setFiles([]);
+    $('progs').hidden = true; $('progs').textContent = ''; $('unlink').hidden = true;
+    $('link').textContent = 'Link folder…'; $('link').title = "Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.";
+    setConn('', 'No folder linked');
+  });
   // a folder linked on an earlier visit: the browser asks once per visit before letting the page read it again
   idb('readonly', st => st.get('dir')).then(async h => {
     if (!h) return;
     dirHandle = h;
     if (await h.queryPermission({ mode: 'readwrite' }) === 'granted') scanFolder();
-    else { setConn('wait', `Not connected: click Reconnect`); $('link').textContent = `Reconnect "${h.name}"`; $('link').title = 'Your browser asks for permission again each time the page is opened.'; }
+    else { $('unlink').hidden = false; setConn('wait', `Not connected: click Reconnect`); $('link').textContent = `Reconnect "${h.name}"`; $('link').title = 'Your browser asks for permission again each time the page is opened.'; }
   }).catch(() => {});
 } else {
   $('link').disabled = true;
