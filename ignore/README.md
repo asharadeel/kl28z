@@ -11,23 +11,59 @@ This is a pretend KL28Z board that runs in your browser. Use it when you don't h
 
 If you change your code, build again in Keil. The page notices the new file and restarts by itself (Chrome and Edge only).
 
-## What's on the page
+### The easier way: link your labs folder
 
-- **Board**: a picture of the KL28Z with everything that is on it:
-  - the RGB LED, which lights up like the real one
-  - buttons SW2 and SW3 (keys 6 and 7), and SW1 which resets
-  - a **Light** slider for the light sensor
-  - a **Touch slider** you press and drag
-  - **Tilt** and **Spin** sliders, which the motion sensors (accelerometer and gyroscope) pick up
-  - dots along the edges showing which header pins are high or low
-  - untick "board picture" if you want the small simple view instead
-- **Lab shield**: LEDs 1 to 5, buttons B1 to B5, and the two knobs VR1 and VR2 as sliders.
-  - Click and hold a button to press it, or use keys 1 to 5 on your keyboard.
-- **Serial terminal**: this replaces CoolTerm. Click inside it and type.
+1. Click **Link folder…** and pick the folder that holds all your labs. Say yes when the browser asks for permission.
+2. A green **Connected** light comes on, and a list at the top shows every lab you have built. Pick one to run it.
+3. Next time you open the page, click **Reconnect**. The browser asks for permission again each visit.
+
+## The two views
+
+The **Board** box has a switch at the top:
+
+- **Board picture** shows drawings of the board and the shield, like the photo in the lab handout. You can click the buttons on the drawings.
+- **Simple** shows only the LEDs, buttons and knobs, with no drawings.
+
+## What is what
+
+The yellow letters on the drawings mean:
+
+**On the FRDM-KL28Z (the red board)**
+
+| Letter | Part | What it does here |
+|---|---|---|
+| A | 3-colour (RGB) LED | Lights up like the real one. Red is PTE29, green PTC4, blue PTE31. |
+| B | Touch pad | Press and drag on it, or use the **Touch slider** bar underneath. |
+| C | Reset button (SW1) | Restarts your program. |
+| D | USB to PC | This is the **Serial terminal** box on the page. It replaces CoolTerm. |
+| E | Debug system | On the real board this downloads your program. Here you open the `.axf` instead. |
+| F | Target microcontroller | The chip your code runs on. It shows the clock speed. |
+| G | Accelerometer and other sensors | Move the **Tilt** and **Spin** sliders and your code reads the change over I2C. The **Light** slider is the light sensor. |
+| H | Buttons SW2 and SW3 | Click them, or press keys 6 and 7. |
+| J | Headers | The dots show which pins are high (green), low (blue) or PWM (yellow). |
+
+**On the lab shield (the green board)**
+
+| Letter | Part | What it does here |
+|---|---|---|
+| K | LCD character display | Not emulated. |
+| L | Headers | Where the shield plugs into the board. |
+| M | Red LEDs 1 to 5 | Light up when your code turns them on. |
+| N | Buttons B1 to B5 | Click and hold, or press keys 1 to 5. B5 has hardware debounce. |
+| P | Variable resistors VR1 and VR2 | Use the **VR1** and **VR2** sliders under the drawing. The knobs turn to match. |
+| Q | Rotary encoder | Not emulated. |
+| R | Variable resistor VR3 | Not emulated. |
+
+Under the VR sliders there are two **spare** sliders. Pick an ADC channel for one and it feeds that channel any voltage from 0 to 3.3 V.
+
+## The other boxes
+
+- **Serial terminal**: click inside it and type.
 - **Watch variables**: type the name of a global variable (like `scaled`) to see its value live.
 - **Processor**: where the program is right now. You can also pause it when it reaches a function.
 - **Pins in use**: what each pin is set up as.
 - **Messages**: warnings about mistakes that would break the real board, like forgetting to turn on a port's clock.
+- **Code editor**: once a folder is linked, open a `.c` or `.h` file, change it and press Ctrl+S. It saves to the real file on your computer. Then press F7 in Keil to build. The page cannot build by itself. When the build finishes, the emulator restarts with the new program.
 
 ## Buttons at the top
 
@@ -40,12 +76,13 @@ If you change your code, build again in Keil. The page notices the new file and 
 
 - It runs your real compiled program, so if it works here it should work on the board.
 - It has been tested with labs 1, 2, 3, 5, 6 and 7. It has not been compared side by side with the real board.
-- It has the parts on the board and most of the chip: LEDs, buttons, timers, PWM, ADC, DAC, serial, I2C sensors, touch, clock (RTC) and the watchdog. USB and a few rarely used parts are not there.
 - Careful with SW2: on the real board it is also the "NMI" pin until your code sets it up as a normal button, and the emulator copies that.
 - If your program leaves the watchdog on and never feeds it, the board restarts about once a second. Same here.
+- The lab code treats the shield LEDs as lit when the pin is low. If yours work the other way, tick **LEDs light on a high pin**.
+- USB, the LCD, the rotary encoder and VR3 are not there.
 - It pauses when the browser tab is in the background.
 - Only global variables can be watched, not ones declared inside a function.
 
 ## If something looks wrong
 
-Check the **Messages** box first. If a new lab uses hardware the emulator doesn't have, it will say so there.
+Check the **Messages** box first. If a lab uses hardware the emulator doesn't have, it says so there.
