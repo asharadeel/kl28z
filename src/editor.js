@@ -13,7 +13,7 @@
      ed.setFiles(['lab1/src/main.c', 'lab1/inc/led.h']);       // paths use "/" and become the folder tree
      await ed.open('lab1/src/main.c');
 
-   Also: ed.save(), ed.dirty, ed.path, ed.value, ed.reloadIfClean(), ed.setStatus(text, 'ok' | 'err').
+   Also: ed.save(), ed.close(), ed.dirty, ed.path, ed.value, ed.reloadIfClean(), ed.setStatus(text, 'ok' | 'err').
    Keys: Ctrl+S save, Tab / Shift+Tab indent, Enter keeps the indent, Ctrl+/ comments lines.
    Colours come from CSS variables on the host element: --ce-bg, --ce-panel, --ce-line, --ce-text, --ce-muted,
    --ce-accent, --ce-danger, and for the code --ce-kw, --ce-type, --ce-fn, --ce-str, --ce-num, --ce-com, --ce-pre. */
@@ -152,6 +152,14 @@ class CodeEditor {
     const parts = path.split('/');
     for (let i = 1; i < parts.length; i++) this.openDirs.add(parts.slice(0, i).join('/'));
     this.ta.scrollTop = 0; this.ta.scrollLeft = 0; this.ta.setSelectionRange(0, 0);
+    this.setStatus(''); this.renderTree(); this.refresh();
+    return true;
+  }
+
+  /* Close the open file. Asks first if there are unsaved changes; returns false if the user keeps them. */
+  close() {
+    if (this.dirty && !confirm('Discard the unsaved changes to ' + this.path + '?')) return false;
+    this.path = null; this.saved = ''; this.ta.value = '';
     this.setStatus(''); this.renderTree(); this.refresh();
     return true;
   }
