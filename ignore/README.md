@@ -26,7 +26,7 @@ The **Board** box has a switch at the top:
 
 ## What is what
 
-The yellow letters on the drawings mean:
+The white letters on the drawings mean:
 
 **On the FRDM-KL28Z (the red board)**
 
