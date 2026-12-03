@@ -1366,6 +1366,7 @@ class Emulator {
     // rotation in degrees/second, light 0..1, and where the touch slider is touched (null = not touched)
     this.sense = { ax: 0, ay: 0, az: 1, mx: 20, my: 0, mz: -40, gx: 0, gy: 0, gz: 0, light: 0.6, touch: null };
     this.onSpi = null;
+    this.extAnalog = {};                     // spare voltage sources for tests and the page: ADC channel -> volts
     this.buttonDown = {};
 
     this.devices = new Map();
@@ -1474,6 +1475,7 @@ class Emulator {
   potVolts(id) { const p = BOARD.pots.find(q => q.id === id); return p ? this.potFrac[id] * p.maxVolts : 0; }
   analog(ch, muxB) {
     for (const p of BOARD.pots) if (p.channel === ch) return this.potVolts(p.id);
+    if (this.extAnalog[ch] !== undefined) return this.extAnalog[ch];
     if (ch === BOARD.light.channel && muxB) return this.lightVolts();
     if (ch === 23) return this.dac.volts();
     if (ch === 26) return 0.716;
