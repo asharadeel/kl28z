@@ -1032,9 +1032,10 @@ async function unlocked() {
   store.set('unlock', PASS_HASH);
   return true;
 }
-if (location.protocol === 'file:') $('download').hidden = true;   // a copy opened from disk is already the download
 $('download').addEventListener('click', async () => {
   try {
+    // a page opened from disk cannot read itself, and it already is the downloaded file
+    if (location.protocol === 'file:') { banner('This page is already the downloaded file. It is saved at ' + decodeURIComponent(location.pathname.replace(/^[/](?=[A-Za-z]:)/, '')) + ' and you can copy that file anywhere.', 'info'); return; }
     if (!await unlocked()) return;
     const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
     if (!r.ok) throw new Error('the server answered ' + r.status);
