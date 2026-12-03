@@ -27,7 +27,10 @@ const BOARD = {
     { id: 'B2', port: 1, pin: 11, label: 'B2 (PTB11)' },
     { id: 'B3', port: 1, pin: 0,  label: 'B3 (PTB0)' },
     { id: 'B4', port: 1, pin: 1,  label: 'B4 (PTB1)' },
-    { id: 'B5', port: 4, pin: 6,  label: 'B5 (PTE6)', debounced: true },
+    { id: 'B5', port: 4, pin: 6,  label: 'B5 (PTE6)', debounced: true, pull: true },
+    // the two push buttons on the FRDM-KL28Z itself (10k pull-ups fitted). SW2 doubles as the NMI pin.
+    { id: 'SW2', port: 0, pin: 4, label: 'SW2 (PTA4, NMI)', pull: true, onboard: true, nmi: true },
+    { id: 'SW3', port: 4, pin: 4, label: 'SW3 (PTE4)', pull: true, onboard: true },
   ],
   // maxVolts: the voltage at the top of the pot's travel (from readings taken on the real shield)
   pots: [
@@ -36,27 +39,48 @@ const BOARD = {
   ],
   // pin alternatives that route a TPM channel to a pin: "port.pin.mux" -> [tpm, channel]
   tpmPins: { '4.29.3': [0, 2], '2.4.4': [0, 3], '4.31.3': [0, 4] },
+  // other parts on the FRDM-KL28Z
+  light: { port: 3, pin: 5, channel: 6, label: 'light sensor (PTD5, ADC0_SE6b)' },
+  touch: [{ port: 0, pin: 1, channel: 2 }, { port: 0, pin: 2, channel: 3 }],
+  i2c: { scl: [4, 24], sda: [4, 25], accel: 0x1E, gyro: 0x20 },
+  dacPin: [4, 30],
+  // Arduino-style header sockets: name -> [port, pin]
+  header: { D0: [1, 16], D1: [1, 17], D2: [1, 2], D3: [1, 9], D4: [1, 10], D5: [1, 11], D6: [2, 12], D7: [2, 13],
+    D8: [3, 6], D9: [3, 7], D10: [3, 0], D11: [3, 2], D12: [3, 3], D13: [3, 1], D14: [0, 13], D15: [0, 12],
+    A0: [1, 0], A1: [1, 1], A2: [2, 3], A3: [1, 3], A4: [2, 2], A5: [2, 1] },
 };
 
 const PORT_NAMES = 'ABCDE';
 
 /* Peripherals that exist on the chip but are not modelled: registers just hold what is written. */
 const STUB_PAGES = {
-  0x40001: 'MSCM', 0x40008: 'DMA0', 0x40020: 'FTFA', 0x40021: 'DMAMUX0', 0x40024: 'INTMUX0',
-  0x40027: 'TRGMUX0', 0x40034: 'LPTMR0', 0x40038: 'RTC', 0x4003E: 'LPSPI2', 0x40042: 'LPI2C2',
-  0x4004C: 'I2S0', 0x4004E: 'EMVSIM0', 0x40055: 'USB0', 0x40062: 'TSI0', 0x4006A: 'DAC0',
-  0x4006E: 'CMP0', 0x40072: 'VREF', 0x40074: 'SIM', 0x40075: 'SIM', 0x40076: 'WDOG0',
-  0x40078: 'CRC', 0x4007D: 'PMC', 0x4007E: 'SMC', 0x4007F: 'RCM', 0x400A5: 'TRNG',
-  0x400A7: 'TRGMUX1', 0x400B5: 'LPTMR1', 0x400BC: 'LPSPI0', 0x400BD: 'LPSPI1', 0x400C0: 'LPI2C0',
-  0x400C1: 'LPI2C1', 0x400CA: 'FLEXIO0', 0x400EF: 'CMP1', 0xF0000: 'MTB', 0xF0003: 'MCM',
+  0x40001: 'MSCM', 0x40008: 'DMA0', 0x40020: 'FTFA', 0x40021: 'DMAMUX0',
+  0x40027: 'TRGMUX0', 0x4004C: 'I2S0', 0x4004E: 'EMVSIM0', 0x40055: 'USB0',
+  0x4006E: 'CMP0', 0x40072: 'VREF', 0x40074: 'SIM', 0x40075: 'SIM',
+  0x4007D: 'PMC', 0x4007E: 'SMC', 0x4007F: 'RCM',
+  0x400A7: 'TRGMUX1', 0x400CA: 'FLEXIO0', 0x400EF: 'CMP1', 0xF0000: 'MTB', 0xF0003: 'MCM',
+};
+/* Reset values of those registers (page -> offset -> value), taken from NXP's MKL28Z7.xml description. */
+const STUB_RESET = {
+  0x40020: {0:0x80},
+  0x40001: {1024:0x40000000,1028:0x40000000,1032:0x40000000},
+  0x4004e: {4:0x404,12:0x174,16:0x1000006,20:0xffff,24:0x1,28:0xf,36:0xb8,40:0x1000000,56:0xffff,60:0xffffffff,68:0xffff,72:0xffff},
+  0x40055: {0:0x4,4:0xfb,8:0x33,12:0x1,256:0xc0,260:0x50,340:0x10},
+  0x40074: {0:0x80000000},
+  0x40075: {36:0x100e00,76:0xf000000,80:0x7fa00000},
+  0x4007d: {0:0x4000000,4:0x3,8:0x10,16:0x24,52:0x1},
+  0x4007e: {0:0x1000000,4:0x69,12:0x40,16:0x3,20:0x4},
+  0x4007f: {0:0x3000003,4:0x2eef,8:0x82,24:0x82},
+  0x400a5: {0:0x12001,4:0x10022,8:0x9a3,12:0x6920,16:0xc8009c4,20:0x3f,24:0x640,164:0xffffffff,240:0x300100},
+  0x400ca: {0:0x1000101,4:0x10080404},
 };
 const QUIET_STUBS = new Set(['WDOG0', 'SIM', 'RCM', 'SMC', 'PMC', 'MCM', 'MTB', 'FTFA', 'MSCM']);
 
 /* ------------------------------------------------------------------ peripherals */
 
 class Stub {
-  constructor(emu, name) { this.emu = emu; this.name = name; this.regs = new Map(); }
-  reset() { this.regs.clear(); }
+  constructor(emu, name, page) { this.emu = emu; this.name = name; this.page = page; this.regs = new Map(); }
+  reset() { this.regs.clear(); const d = STUB_RESET[this.page]; if (d) for (const k in d) this.regs.set(+k, d[k]); }
   note() {
     if (!QUIET_STUBS.has(this.name))
       this.emu.warnOnce('stub:' + this.name, `${this.name} is not emulated: its registers only store what is written to them.`);
@@ -96,6 +120,7 @@ class Scg {
     const hz = this.srcHz((this.rccr >>> 24) & 0xF) || 8000000;
     return hz / (((this.rccr >>> 16) & 0xF) + 1);
   }
+  busHz() { return this.coreHz() / ((this.rccr & 0xF) + 1); }
   // DIV3 output of a source: the "peripheral function clock". A divider field of 0 means off.
   div3Hz(s) {
     if (!this.src[s]) return 0;
@@ -158,6 +183,7 @@ class Port {
   }
   reset() {
     this.pcr.fill(0); this.prev.fill(0);
+    if (this.idx === 0) this.pcr[4] = 0x703;       // PTA4 is the NMI input (pulled up) until the program changes it
     this.isfr = 0; this.pdor = 0; this.pddr = 0; this.irqMask = 0; this.pdirCache = -1;
   }
   gateOk(what) {
@@ -559,7 +585,7 @@ class Adc {
       return code & 0xFFFF;
     }
     const bits = [8, 12, 10, 16][mode], max = (1 << bits) - 1;
-    const v = this.emu.analog(ch) + this.emu.noise();
+    const v = this.emu.analog(ch, (this.regs[3] >>> 4) & 1) + this.emu.noise();
     return Math.max(0, Math.min(max, Math.round(v / VREF * max)));
   }
   start() {
@@ -605,6 +631,619 @@ class Adc {
       }
       this.regs[9] = n;
     } else this.regs[i] = v >>> 0;
+  }
+}
+
+/* INTMUX0: funnels interrupts 32..63 into the four NVIC lines 28..31. */
+class Intmux {
+  constructor(emu) { this.emu = emu; this.src = 0; this.reset(); }
+  reset() { this.csr = [0, 0, 0, 0]; this.ier = [0, 0, 0, 0]; this.src = 0; }
+  ipr(c) { return (this.src & this.ier[c]) >>> 0; }
+  upd() {
+    for (let c = 0; c < 4; c++) {
+      const p = this.ipr(c);
+      this.emu.setIrq(28 + c, (this.csr[c] & 2) ? (this.ier[c] !== 0 && p === this.ier[c]) : p !== 0);
+    }
+  }
+  setSrc(n, level) {
+    const m = (1 << n) >>> 0, s = (level ? (this.src | m) : (this.src & ~m)) >>> 0;
+    if (s === this.src) return;
+    this.src = s;
+    if (level && !this.ier.some(e => e & m))
+      this.emu.warnOnce('intmux:' + n, `Interrupt ${32 + n} is waiting but cannot reach the processor: interrupts above 31 on the KL28Z must be enabled in INTMUX0 (CHn_IER) first.`);
+    this.upd();
+  }
+  read(off) {
+    const c = off >>> 6, r = off & 0x3F;
+    if (c > 3) return 0;
+    const p = this.ipr(c);
+    if (r === 0x00) return ((this.csr[c] & 2) | (c << 8) | (p ? 0x80000000 : 0)) >>> 0;
+    if (r === 0x04) { if (!p) return 0; let n = 0; while (!((p >>> n) & 1)) n++; return (48 + n) << 2; }
+    if (r === 0x10) return this.ier[c];
+    if (r === 0x20) return p;
+    return 0;
+  }
+  write(off, v) {
+    const c = off >>> 6, r = off & 0x3F;
+    if (c > 3) return;
+    if (r === 0x00) { if (v & 1) { this.csr[c] = 0; this.ier[c] = 0; } else this.csr[c] = v & 2; }
+    else if (r === 0x10) this.ier[c] = v >>> 0;
+    this.upd();
+  }
+}
+
+/* LPTMR: 16-bit low-power timer (time counter mode). */
+class Lptmr {
+  constructor(emu, idx, pcc, pccIdx, irq) { this.emu = emu; this.idx = idx; this.pcc = pcc; this.pccIdx = pccIdx; this.irq = irq; this.ev = null; this.reset(); }
+  reset() { this.emu.cancel(this.ev); this.ev = null; this.csr = 0; this.psr = 0; this.cmr = 0; this.latched = 0; this.t0 = 0; }
+  hz() {
+    const s = this.psr & 3, scg = this.emu.scg;
+    const base = s === 0 ? scg.srcHz(2) : s === 1 ? 1000 : s === 2 ? 32768 : scg.srcHz(1);
+    return (this.psr & 4) ? base : base / (2 << ((this.psr >>> 3) & 0xF));
+  }
+  ticks() { return (this.csr & 1) ? Math.floor((this.emu.now() - this.t0) * this.hz() + 1e-9) : 0; }
+  cnr() { const n = this.ticks(); return (this.csr & 4) ? n % 65536 : n % (this.cmr + 1); }
+  resched() {
+    this.emu.cancel(this.ev); this.ev = null;
+    if (!(this.csr & 1)) return;
+    if (this.csr & 2) { this.emu.warnOnce('lptmr:pulse', `LPTMR${this.idx} pulse-counter mode is not emulated (only the time counter).`); return; }
+    const hz = this.hz();
+    if (!hz) { this.emu.warnOnce('lptmr:clk' + this.idx, `LPTMR${this.idx} is enabled but the clock chosen in PSR[PCS] is not running.`); return; }
+    const period = (this.csr & 4) ? 65536 : this.cmr + 1, first = this.cmr + 1;
+    const n = (this.emu.now() - this.t0) * hz;
+    const k = n < first ? 0 : Math.floor((n - first) / period) + 1;
+    const at = this.t0 + (first + k * period) / hz;
+    // land a hair after the tick boundary so rounding can never put the event before it
+    this.ev = this.emu.after(Math.max(0, at - this.emu.now()) + 1e-7, () => { this.ev = null; this.csr |= 0x80; this.updIrq(); this.resched(); });
+  }
+  updIrq() { this.emu.setIrq(this.irq, (this.csr & 0xC0) === 0xC0); }
+  gate() { if (!this.emu.gateOn(this.pcc, this.pccIdx)) this.emu.warnOnce('gate:lptmr' + this.idx, `LPTMR${this.idx} was accessed while its clock gate is off (PCC_LPTMR${this.idx} CGC not set).`); }
+  read(off) {
+    this.gate();
+    if (off === 0x00) return this.csr;
+    if (off === 0x04) return this.psr;
+    if (off === 0x08) return this.cmr;
+    if (off === 0x0C) return this.latched;
+    return 0;
+  }
+  write(off, v) {
+    this.gate();
+    if (off === 0x00) {
+      const was = this.csr & 1;
+      let tcf = this.csr & 0x80;
+      if (v & 0x80) tcf = 0;
+      this.csr = (v & 0x7F) | tcf;
+      if (!(v & 1)) this.csr &= ~0x80;
+      else if (!was) this.t0 = this.emu.now();
+    } else if (off === 0x04) this.psr = v & 0x7F;
+    else if (off === 0x08) this.cmr = v & 0xFFFF;
+    else if (off === 0x0C) { this.latched = this.cnr(); return; }
+    this.resched(); this.updIrq();
+  }
+}
+
+/* RTC: seconds counter running from the board's 32.768 kHz crystal. */
+class Rtc {
+  constructor(emu) { this.emu = emu; this.ev = null; this.reset(); }
+  reset() { this.emu.cancel(this.ev); this.ev = null; this.tsr = 0; this.tpr = 0; this.tar = 0; this.tcr = 0; this.cr = 0; this.sr = 1; this.lr = 0xFF; this.ier = 7; this.t0 = 0; }
+  running() { return (this.sr & 0x10) && !(this.sr & 3); }
+  elapsed() { return this.running() ? this.emu.now() - this.t0 : 0; }
+  curTsr() { return (this.tsr + Math.floor(this.tpr / 32768 + this.elapsed() + 1e-9)) >>> 0; }
+  curTpr() { return Math.floor((this.tpr / 32768 + this.elapsed()) % 1 * 32768) & 0x7FFF; }
+  freeze() { const s = this.curTsr(), p = this.curTpr(); this.tsr = s; this.tpr = p; this.t0 = this.emu.now(); }
+  resched() {
+    this.emu.cancel(this.ev); this.ev = null;
+    if (!this.running()) return;
+    if (!(this.cr & 0x100)) this.emu.warnOnce('rtc:osc', 'The RTC counter is enabled but RTC->CR[OSCE] is not set. The emulator counts anyway; on the board the 32.768 kHz oscillator must be enabled (and given time to start) first.');
+    const frac = (this.tpr / 32768 + this.elapsed()) % 1;
+    this.ev = this.emu.after(1 - frac + 1e-7, () => {
+      this.ev = null;
+      const s = this.curTsr();
+      if (s === 0) this.sr |= 2;
+      if (s === ((this.tar + 1) >>> 0)) this.sr |= 4;
+      if (this.ier & 0x10) { this.emu.setIrq(27, true); this.emu.setIrq(27, false); }
+      if (this.sr & 2) this.freeze();
+      this.updIrq(); this.resched();
+    });
+  }
+  updIrq() { this.emu.setIrq(50, (this.sr & this.ier & 7) !== 0); }
+  gate() { if (!this.emu.gateOn(0, 56)) this.emu.warnOnce('gate:rtc', 'The RTC was accessed while its clock gate is off (PCC_RTC CGC not set).'); }
+  read(off) {
+    this.gate();
+    switch (off) {
+      case 0x00: return this.curTsr();
+      case 0x04: return this.curTpr();
+      case 0x08: return this.tar;
+      case 0x0C: return this.tcr;
+      case 0x10: return this.cr;
+      case 0x14: return this.sr;
+      case 0x18: return this.lr;
+      case 0x1C: return this.ier;
+    }
+    return 0;
+  }
+  write(off, v) {
+    this.gate();
+    if (off === 0x10 && (v & 1)) { const cr = v; this.reset(); this.cr = cr >>> 0; return; }
+    if (this.cr & 1) { if (off === 0x10) this.cr = v >>> 0; return; }
+    switch (off) {
+      case 0x00: if (!(this.sr & 0x10)) { this.tsr = v >>> 0; this.sr &= ~3; } else this.emu.warnOnce('rtc:tsr', 'RTC->TSR was written while the counter is running (SR[TCE] = 1); the write is ignored.'); break;
+      case 0x04: if (!(this.sr & 0x10)) this.tpr = v & 0x7FFF; break;
+      case 0x08: this.tar = v >>> 0; this.sr &= ~4; break;
+      case 0x0C: this.tcr = v & 0xFFFF; break;
+      case 0x10: this.cr = v >>> 0; break;
+      case 0x14: this.freeze(); this.sr = (this.sr & ~0x10) | (v & 0x10); this.t0 = this.emu.now(); break;
+      case 0x18: this.lr = v & 0xFF; break;
+      case 0x1C: this.ier = v & 0x97; break;
+    }
+    this.resched(); this.updIrq();
+  }
+}
+
+/* WDOG0: the watchdog is running out of reset and restarts the chip after about a second
+   unless the program turns it off (the Keil start-up code does) or keeps refreshing it. */
+class Wdog {
+  constructor(emu) { this.emu = emu; this.ev = null; this.reset(); }
+  reset() { this.emu.cancel(this.ev); this.ev = null; this.cs = 0x2180; this.toval = 0x400; this.win = 0; this.t0 = 0; this.last16 = 0; this.arm(); }
+  hz() {
+    const c = (this.cs >>> 8) & 3, scg = this.emu.scg;
+    const base = c === 0 ? scg.busHz() : c === 1 ? 1000 : c === 2 ? scg.srcHz(2) : scg.srcHz(1);
+    return (this.cs & 0x1000) ? base / 256 : base;
+  }
+  arm() {
+    this.emu.cancel(this.ev); this.ev = null;
+    if (this.emu.timeAcc === undefined) return;
+    this.t0 = this.emu.now();
+    if (!(this.cs & 0x80)) return;
+    const hz = this.hz();
+    if (!hz) return;
+    this.ev = this.emu.after(Math.max(this.toval, 1) / hz, () => {
+      this.ev = null;
+      if (this.emu.sleeping && !(this.cs & 2)) { this.arm(); return; }   // paused while the CPU waits
+      this.emu.requestReset('The watchdog timer reset the chip: the program neither disabled WDOG0 nor refreshed it in time. (Keil\'s SystemInit normally disables it; check DISABLE_WDOG.)');
+    });
+  }
+  cnt() { const hz = this.hz(); return (this.cs & 0x80) && hz ? Math.floor((this.emu.now() - this.t0) * hz) & 0xFFFF : 0; }
+  read(off) {
+    if (off === 0x00) return (this.cs | 0x400) >>> 0;
+    if (off === 0x04) return this.cnt();
+    if (off === 0x08) return this.toval;
+    if (off === 0x0C) return this.win;
+    return 0;
+  }
+  writeSized(off, v, size) {
+    if (off >= 4 && off < 8) {
+      if (size === 4) { if (v === 0xB480A602) this.arm(); }
+      else {
+        const w = v & 0xFFFF;
+        if (w === 0xB480 && this.last16 === 0xA602) this.arm();
+        this.last16 = w;
+      }
+      return;
+    }
+    if (size !== 4) { const sh = (off & 3) * 8, mask = (size === 1 ? 0xFF : 0xFFFF) << sh; v = ((this.read(off & ~3) & ~mask) | ((v << sh) & mask)) >>> 0; off &= ~3; }
+    if (off === 0x00) { if (v & 0x4000) this.cs &= ~0x4000; this.cs = (this.cs & 0x4000) | (v & 0xB3FF); }
+    else if (off === 0x08) this.toval = v & 0xFFFF;
+    else if (off === 0x0C) this.win = v & 0xFFFF;
+    this.arm();
+  }
+  write(off, v) { this.writeSized(off, v, 4); }
+}
+
+/* DAC0: 12-bit digital-to-analogue converter; the output pin is PTE30. */
+class Dac {
+  constructor(emu) { this.emu = emu; this.w = new Uint32Array(9); this.reset(); }
+  reset() { this.w.fill(0); this.w[8] = 0x0F000002; }
+  enabled() { return (this.w[8] >>> 15) & 1; }
+  volts() { return this.enabled() ? VREF * ((this.w[0] & 0xFFF) + 1) / 4096 : 0; }
+  gate() { if (!this.emu.gateOn(0, 106)) this.emu.warnOnce('gate:dac', 'DAC0 was accessed while its clock gate is off (PCC_DAC0 CGC not set).'); }
+  read(off) { this.gate(); return off < 0x24 ? this.w[off >>> 2] : 0; }
+  write(off, v) {
+    this.gate();
+    if (off >= 0x24) return;
+    if (off === 0x20) v = (v & 0xFFFFFF00) | (this.w[8] & v & 0xFF);
+    this.w[off >>> 2] = v >>> 0;
+    if (this.enabled() && (this.w[8] & 0x10000))
+      this.emu.warnOnce('dac:buf', 'The DAC data buffer modes are not emulated: the output always follows DAT0.');
+    this.emu.pinsDirty = true;
+  }
+}
+
+/* CRC: hardware CRC-16/CRC-32 generator. */
+const rev8 = b => { let r = 0; for (let i = 0; i < 8; i++) r |= ((b >>> i) & 1) << (7 - i); return r; };
+function transpose(v, mode) {
+  let b = [v >>> 24, (v >>> 16) & 0xFF, (v >>> 8) & 0xFF, v & 0xFF];
+  if (mode === 1 || mode === 2) b = b.map(rev8);
+  if (mode === 2 || mode === 3) b.reverse();
+  return ((b[0] << 24) | (b[1] << 16) | (b[2] << 8) | b[3]) >>> 0;
+}
+class Crc {
+  constructor(emu) { this.emu = emu; this.reset(); }
+  reset() { this.data = 0xFFFFFFFF; this.poly = 0x1021; this.ctrl = 0; }
+  byte(b) {
+    if (this.ctrl & 0x01000000) {
+      let c = (this.data ^ (b << 24)) >>> 0;
+      for (let i = 0; i < 8; i++) c = ((c & 0x80000000) ? ((c << 1) ^ this.poly) : (c << 1)) >>> 0;
+      this.data = c;
+    } else {
+      let c = (this.data ^ (b << 8)) & 0xFFFF;
+      for (let i = 0; i < 8; i++) c = ((c & 0x8000) ? ((c << 1) ^ this.poly) : (c << 1)) & 0xFFFF;
+      this.data = ((this.data & 0xFFFF0000) | c) >>> 0;
+    }
+  }
+  read(off) {
+    if (!this.emu.gateOn(0, 120)) this.emu.warnOnce('gate:crc', 'The CRC module was accessed while its clock gate is off (PCC_CRC CGC not set).');
+    if (off === 0x04) return this.poly;
+    if (off === 0x08) return this.ctrl;
+    if (off !== 0x00) return 0;
+    let v = this.data;
+    if (this.ctrl & 0x04000000) v = (v ^ ((this.ctrl & 0x01000000) ? 0xFFFFFFFF : 0x0000FFFF)) >>> 0;
+    return transpose(v, (this.ctrl >>> 28) & 3);
+  }
+  writeSized(off, v, size) {
+    const reg = off & ~3, sh = (off & 3) * 8;
+    if (reg !== 0x00 || (this.ctrl & 0x02000000)) {
+      // plain register write (GPOLY, CTRL, or the seed while CTRL[WAS] = 1)
+      const mask = size === 4 ? 0xFFFFFFFF : ((size === 1 ? 0xFF : 0xFFFF) << sh) >>> 0;
+      const cur = reg === 0 ? this.data : reg === 4 ? this.poly : this.ctrl;
+      const n = ((cur & ~mask) | ((v << sh) & mask)) >>> 0;
+      if (reg === 0x00) this.data = n; else if (reg === 0x04) this.poly = n; else if (reg === 0x08) this.ctrl = n & 0xF7000000;
+      return;
+    }
+    const tot = (this.ctrl >>> 30) & 3;
+    let bytes;
+    if (size === 4) { const t = transpose(v, tot); bytes = [t >>> 24, (t >>> 16) & 0xFF, (t >>> 8) & 0xFF, t & 0xFF]; }
+    else if (size === 2) {
+      let b = [(v >>> 8) & 0xFF, v & 0xFF];
+      if (tot === 1 || tot === 2) b = b.map(rev8);
+      if (tot === 2 || tot === 3) b.reverse();
+      bytes = b;
+    } else bytes = [(tot === 1 || tot === 2) ? rev8(v & 0xFF) : v & 0xFF];
+    for (const b of bytes) this.byte(b);
+  }
+  write(off, v) { this.writeSized(off, v, 4); }
+}
+
+/* TRNG: simplified. In run mode entropy is always ready and the ENT registers return random words. */
+class Trng {
+  constructor(emu) { this.emu = emu; this.regs = new Map(); this.reset(); }
+  reset() { this.regs.clear(); const d = STUB_RESET[0x400A5] || {}; for (const k in d) this.regs.set(+k, d[k]); this.mctl = 0x00012001; }
+  read(off) {
+    if (off === 0x00) return ((this.mctl & 0x10000) ? this.mctl : (this.mctl | 0x2400)) >>> 0;
+    if (off >= 0x40 && off < 0x80) return (this.emu.rand() * 4294967296) >>> 0;
+    return this.regs.get(off) || 0;
+  }
+  write(off, v) {
+    if (off === 0x00) { this.mctl = v & 0x0001007F; if (v & 0x40) { this.reset(); this.mctl = (v & 0x10000) | 0x2001; } }
+    else this.regs.set(off, v >>> 0);
+  }
+}
+
+/* LPSPI: master transfers complete instantly. Nothing on the board is wired to SPI,
+   so the data-in line reads as all ones unless a test hooks emu.onSpi. */
+class Lpspi {
+  constructor(emu, idx, pcc, pccIdx, irq) { this.emu = emu; this.idx = idx; this.pcc = pcc; this.pccIdx = pccIdx; this.irq = irq; this.reset(); }
+  reset() { this.cr = 0; this.sr = 0; this.ier = 0; this.der = 0; this.cfgr0 = 0; this.cfgr1 = 0; this.ccr = 0; this.fcr = 0; this.tcr = 0x1F; this.rx = []; this.dmr = [0, 0]; }
+  status() { let v = this.sr | 1; if (this.rx.length > ((this.fcr >>> 16) & 3)) v |= 2; return v >>> 0; }
+  updIrq() { this.emu.setIrq(this.irq, (this.status() & this.ier) !== 0); }
+  read(off) {
+    switch (off) {
+      case 0x00: return 0x01000004;
+      case 0x04: return 0x00000202;
+      case 0x10: return this.cr;
+      case 0x14: return this.status();
+      case 0x18: return this.ier;
+      case 0x1C: return this.der;
+      case 0x20: return this.cfgr0;
+      case 0x24: return this.cfgr1;
+      case 0x30: return this.dmr[0];
+      case 0x34: return this.dmr[1];
+      case 0x40: return this.ccr;
+      case 0x58: return this.fcr;
+      case 0x5C: return this.rx.length << 16;
+      case 0x60: return this.tcr;
+      case 0x70: return this.rx.length ? 0 : 2;
+      case 0x74: { const v = this.rx.length ? this.rx.shift() : 0; this.updIrq(); return v; }
+    }
+    return 0;
+  }
+  write(off, v) {
+    if (!this.emu.gateOn(this.pcc, this.pccIdx)) this.emu.warnOnce('gate:lpspi' + this.idx, `LPSPI${this.idx} was accessed while its clock gate is off.`);
+    switch (off) {
+      case 0x10: if (v & 2) { this.reset(); this.cr = 2; } else { this.cr = v & 0xD; if (v & 0x200) this.rx = []; } break;
+      case 0x14: this.sr &= ~(v & 0x3F00); break;
+      case 0x18: this.ier = v & 0x3F03; break;
+      case 0x1C: this.der = v & 3; break;
+      case 0x20: this.cfgr0 = v >>> 0; break;
+      case 0x24: this.cfgr1 = v >>> 0; break;
+      case 0x30: this.dmr[0] = v >>> 0; break;
+      case 0x34: this.dmr[1] = v >>> 0; break;
+      case 0x40: this.ccr = v >>> 0; break;
+      case 0x58: this.fcr = v & 0x00030003; break;
+      case 0x60: this.tcr = v >>> 0; break;
+      case 0x64: {
+        if (!(this.cr & 1)) break;
+        if (!(this.cfgr1 & 1)) { this.emu.warnOnce('lpspi:slave' + this.idx, `LPSPI${this.idx} slave mode is not emulated.`); break; }
+        this.emu.warnOnce('lpspi:note' + this.idx, `LPSPI${this.idx} is being used. Nothing on the board is connected to it, so every received word reads as all ones.`);
+        const bits = (this.tcr & 0xFFF) + 1, mask = bits >= 32 ? 0xFFFFFFFF : ((1 << bits) - 1) >>> 0;
+        const inw = this.emu.onSpi ? this.emu.onSpi(this.idx, v & mask, bits) >>> 0 : mask;
+        if (!(this.tcr & 0x80000) && this.rx.length < 4) this.rx.push(inw & mask);
+        this.sr |= 0x700;
+        break;
+      }
+    }
+    this.updIrq();
+  }
+}
+
+/* TSI0: capacitive touch sensing. The count follows the electrode capacitance:
+   count = scans x prescaler x C(pF) x (reference current / electrode current). */
+class Tsi {
+  constructor(emu) { this.emu = emu; this.ev = null; this.reset(); }
+  reset() { this.emu.cancel(this.ev); this.ev = null; this.gencs = 0; this.data = 0; this.tshd = 0; }
+  count(ch) {
+    const g = this.gencs, n = ((g >>> 8) & 0x1F) + 1, ps = 1 << ((g >>> 13) & 7);
+    const ratio = Math.pow(2, ((g >>> 21) & 7) - ((g >>> 16) & 7));
+    const c = this.emu.touchCap(ch) * (1 + (this.emu.rand() - 0.5) * 0.01);
+    return Math.max(0, Math.min(65535, Math.round(n * ps * c * ratio)));
+  }
+  scan() {
+    if (!(this.gencs & 0x80) || this.ev) return;
+    if (!this.emu.gateOn(0, 98)) { this.emu.warnOnce('gate:tsi', 'TSI0 was used while its clock gate is off (PCC_TSI0 CGC not set).'); return; }
+    this.gencs |= 8;
+    const g = this.gencs, dur = (((g >>> 8) & 0x1F) + 1) * (1 << ((g >>> 13) & 7)) * 4e-6;
+    this.ev = this.emu.after(dur, () => {
+      this.ev = null;
+      const n = this.count(this.data >>> 28);
+      this.data = ((this.data & 0xFFFF0000) | n) >>> 0;
+      this.gencs = (this.gencs & ~8) | 4;
+      if (n > (this.tshd >>> 16) || n < (this.tshd & 0xFFFF)) this.gencs = (this.gencs | 0x80000000) >>> 0;
+      this.updIrq();
+    });
+  }
+  updIrq() {
+    const g = this.gencs;
+    this.emu.setIrq(40, !!((g & 0x40) && ((g & 0x10000000) ? (g & 4) : (g >>> 31))));
+  }
+  read(off) { return off === 0 ? this.gencs >>> 0 : off === 4 ? this.data >>> 0 : off === 8 ? this.tshd : 0; }
+  write(off, v) {
+    if (off === 0x00) {
+      let keep = this.gencs & 0x8000000C;
+      if (v & 4) keep &= ~4;
+      if (v & 0x80000000) keep = (keep & 0x7FFFFFFF) >>> 0;
+      this.gencs = ((v & 0x1FFFFFF2) | keep) >>> 0;
+      if (this.gencs & 0x10) this.emu.warnOnce('tsi:stm', 'TSI0 hardware-triggered scans (GENCS[STM] = 1) are not emulated; use software triggers (DATA[SWTS]).');
+    } else if (off === 0x04) {
+      this.data = ((v & 0xF0800000) | (this.data & 0xFFFF)) >>> 0;
+      if ((v & 0x00400000) && !(this.gencs & 0x10)) this.scan();
+    } else if (off === 0x08) this.tshd = v >>> 0;
+    this.updIrq();
+  }
+}
+
+/* LPI2C master. Commands written to MTDR are carried out one after another at the bus speed. */
+class Lpi2c {
+  constructor(emu, idx, pcc, pccIdx, irq) { this.emu = emu; this.idx = idx; this.pcc = pcc; this.pccIdx = pccIdx; this.irq = irq; this.ev = null; this.bus = new Map(); this.reset(); }
+  reset() {
+    this.emu.cancel(this.ev); this.ev = null;
+    this.mcr = 0; this.mier = 0; this.mder = 0; this.cfg = [0, 0, 0, 0]; this.mdmr = 0; this.mccr0 = 0; this.mccr1 = 0; this.mfcr = 0;
+    this.flags = 0; this.tx = []; this.rx = []; this.owned = false; this.dev = null; this.rxLeft = 0; this.discard = false;
+    this.slave = new Map([[0x150, 0x4000], [0x170, 0x4000]]);
+  }
+  bitCycles() {
+    const hz = this.emu.funcClk(this.pcc, this.pccIdx);
+    if (!hz) return 0;
+    const c = this.mccr0, per = ((c & 0x3F) + ((c >>> 8) & 0x3F) + 2) * (1 << (this.cfg[1] & 7));
+    return this.emu.coreHz * per / hz;
+  }
+  msr() {
+    let v = this.flags;
+    if (this.tx.length <= (this.mfcr & 3)) v |= 1;
+    if (this.rx.length > ((this.mfcr >>> 16) & 3)) v |= 2;
+    if (this.owned || this.ev) v |= 0x03000000;
+    return v >>> 0;
+  }
+  updIrq() { this.emu.setIrq(this.irq, (this.msr() & this.mier & 0x7F03) !== 0); }
+  pump() {
+    if (this.ev || !(this.mcr & 1) || (!this.tx.length && !this.rxLeft)) return;
+    if (this.flags & 0x400) return;                       // NACK seen: waits until the flag is cleared
+    if (this.rxLeft && this.rx.length >= 4) return;       // receive FIFO full: the clock is held
+    const bit = this.bitCycles();
+    if (!bit) { this.emu.warnOnce('lpi2c:clk' + this.idx, `LPI2C${this.idx} has commands to send but its function clock is off. Check PCC_LPI2C${this.idx} (PCS and CGC).`); return; }
+    const cmd = this.rxLeft ? 1 : (this.tx[0] >>> 8) & 7;
+    this.ev = this.emu.schedule(this.emu.cycles + bit * (cmd === 2 ? 2 : cmd >= 4 ? 10 : 9), () => {
+      this.ev = null; this.exec();
+      if ((this.cfg[1] & 0x100) && this.owned && !this.tx.length && !this.rxLeft) this.stop();
+      this.pump(); this.updIrq();
+    });
+  }
+  exec() {
+    if (this.rxLeft) {
+      const b = this.dev ? this.dev.read() & 0xFF : 0xFF;
+      this.rxLeft--;
+      if (!this.discard) this.rx.push(b);
+      return;
+    }
+    const w = this.tx.shift(), cmd = (w >>> 8) & 7, d = w & 0xFF;
+    if (cmd >= 4) {
+      if (this.owned) this.flags |= 0x100;
+      this.owned = true;
+      if (this.idx === 0) {
+        const p = this.emu.ports[4];
+        if (p.mux(24) < 2 || p.mux(25) < 2)
+          this.emu.warnOnce('lpi2c:pins', 'LPI2C0 started a transfer but PTE24/PTE25 are not switched to their I2C function (PORTE PCR24/PCR25 MUX), so on the board nothing would reach the sensors.');
+      }
+      this.dev = this.bus.get(d >>> 1) || null;
+      if (this.dev) this.dev.start(d & 1);
+      else {
+        this.emu.warnOnce('lpi2c:addr' + this.idx + '.' + (d >>> 1), `No device answers at I2C address ${hex(d >>> 1, 2)} on LPI2C${this.idx}.` + (this.idx === 0 ? ' On this board: FXOS8700CQ accelerometer 0x1E, FXAS21002 gyroscope 0x20.' : ' Nothing is connected to this bus.'));
+        if (!(cmd & 1)) this.nack();
+      }
+    } else if (!this.owned) this.flags |= 0x1000;
+    else if (cmd === 0) { if (!(this.dev && this.dev.write(d))) this.nack(); }
+    else if (cmd === 1 || cmd === 3) { this.rxLeft = d + 1; this.discard = cmd === 3; }
+    else if (cmd === 2) this.stop();
+  }
+  nack() { if (this.cfg[1] & 0x200) return; this.flags |= 0x400; this.stop(); }
+  stop() { if (this.dev) this.dev.stop(); this.dev = null; this.owned = false; this.rxLeft = 0; this.flags |= 0x300; }
+  gate() { if (!this.emu.gateOn(this.pcc, this.pccIdx)) this.emu.warnOnce('gate:lpi2c' + this.idx, `LPI2C${this.idx} was accessed while its clock gate is off (PCC_LPI2C${this.idx} CGC not set).`); }
+  read(off) {
+    this.gate();
+    switch (off) {
+      case 0x00: return 0x01000003;
+      case 0x04: return 0x00000202;
+      case 0x10: return this.mcr;
+      case 0x14: return this.msr();
+      case 0x18: return this.mier;
+      case 0x1C: return this.mder;
+      case 0x20: case 0x24: case 0x28: case 0x2C: return this.cfg[(off - 0x20) >>> 2];
+      case 0x40: return this.mdmr;
+      case 0x48: return this.mccr0;
+      case 0x50: return this.mccr1;
+      case 0x58: return this.mfcr;
+      case 0x5C: return this.tx.length | (this.rx.length << 16);
+      case 0x70: { if (!this.rx.length) return 0x4000; const v = this.rx.shift(); this.pump(); this.updIrq(); return v; }
+    }
+    return this.slave.get(off) || 0;
+  }
+  write(off, v) {
+    this.gate();
+    switch (off) {
+      case 0x10:
+        if (v & 2) { this.reset(); this.mcr = 2; return; }
+        this.mcr = v & 0xD;
+        if (v & 0x100) this.tx = [];
+        if (v & 0x200) this.rx = [];
+        break;
+      case 0x14: this.flags &= ~(v & 0x7F00); break;
+      case 0x18: this.mier = v & 0x7F03; break;
+      case 0x1C: this.mder = v & 3; break;
+      case 0x20: case 0x24: case 0x28: case 0x2C: this.cfg[(off - 0x20) >>> 2] = v >>> 0; break;
+      case 0x40: this.mdmr = v >>> 0; break;
+      case 0x48: this.mccr0 = v >>> 0; break;
+      case 0x50: this.mccr1 = v >>> 0; break;
+      case 0x58: this.mfcr = v & 0x00030003; break;
+      case 0x60: if (this.tx.length < 4) this.tx.push(v & 0x7FF); break;
+      default:
+        if (off >= 0x110) {
+          this.slave.set(off, v >>> 0);
+          if (off === 0x110 && (v & 1)) this.emu.warnOnce('lpi2c:slave' + this.idx, `LPI2C${this.idx} slave mode is not emulated (nothing on the board acts as an I2C master).`);
+        }
+    }
+    this.pump(); this.updIrq();
+  }
+}
+
+/* A sensor on the I2C bus with a register map, a data rate and data-ready interrupt pins. */
+class I2cSensor {
+  constructor(emu) { this.emu = emu; this.regs = new Uint8Array(256); this.ev = null; this.ptr = 0; this.first = false; this.drdy = false; }
+  start(read) { if (!read) this.first = true; }
+  write(b) {
+    if (this.first) { this.ptr = b; this.first = false; }
+    else { this.set(this.ptr, b); this.ptr = (this.ptr + 1) & 0xFF; }
+    return true;
+  }
+  read() { const v = this.get(this.ptr); this.ptr = this.next(this.ptr); return v; }
+  stop() { this.first = false; }
+  drive(pinDef, on, activeHigh) {
+    const p = this.emu.ports[pinDef[0]], l = on === activeHigh ? 1 : 0;
+    if (p.extDrive[pinDef[1]] !== l) { p.setExt(pinDef[1], l); this.emu.irqCheck = true; }
+  }
+  restart() {
+    this.emu.cancel(this.ev); this.ev = null;
+    if (!this.active()) { this.drdy = false; this.updInt(); return; }
+    const tick = () => { this.take(); this.drdy = true; this.updInt(); this.ev = this.emu.after(1 / this.odr(), tick); };
+    this.ev = this.emu.after(1 / this.odr(), tick);
+  }
+}
+const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+
+/* FXOS8700CQ: 3-axis accelerometer + magnetometer, I2C address 0x1E, INT1 = PTD4, INT2 = PTE5. */
+class Fxos8700 extends I2cSensor {
+  constructor(emu) { super(emu); this.int1 = [3, 4]; this.int2 = [4, 5]; this.acc = [0, 0, 0]; this.mag = [0, 0, 0]; }
+  reset() {
+    this.emu.cancel(this.ev); this.ev = null;
+    this.regs.fill(0); this.regs[0x0D] = 0xC7; this.drdy = false; this.ptr = 0; this.acc = [0, 0, 0]; this.mag = [0, 0, 0];
+    this.emu.ports[3].extDrive[4] = 1; this.emu.ports[4].extDrive[5] = 1;
+  }
+  active() { return this.regs[0x2A] & 1; }
+  odr() { const r = [800, 400, 200, 100, 50, 12.5, 6.25, 1.5625][(this.regs[0x2A] >>> 3) & 7]; return (this.regs[0x5B] & 3) === 3 ? r / 2 : r; }
+  take() {
+    const s = this.emu.sense, lsb = 4096 >> (this.regs[0x0E] & 3), n = () => (this.emu.rand() - 0.5) * 6;
+    this.acc = [s.ax, s.ay, s.az].map(g => clampInt(g * lsb + n(), -8192, 8191));
+    this.mag = [s.mx, s.my, s.mz].map(u => clampInt(u * 10 + n(), -32768, 32767));
+  }
+  updInt() {
+    const hi = !!(this.regs[0x2C] & 2), on = this.drdy && !!(this.regs[0x2D] & 1), one = !!(this.regs[0x2E] & 1);
+    this.drive(this.int1, on && one, hi); this.drive(this.int2, on && !one, hi);
+  }
+  get(a) {
+    const hms = this.regs[0x5B] & 3;
+    if (a === 0x00) return this.drdy ? 0x0F : 0;
+    if (a >= 0x01 && a <= 0x06) {
+      if (hms === 1) return this.magByte(a - 1);
+      const v = (this.acc[(a - 1) >> 1] << 2) & 0xFFFF;
+      if (a === 0x01) { this.drdy = false; this.updInt(); }
+      return (a & 1) ? v >>> 8 : v & 0xFC;
+    }
+    if (a === 0x0B) return this.active() ? 1 : 0;
+    if (a === 0x0C) return this.drdy ? 1 : 0;
+    if (a === 0x32) return this.drdy ? 0x0F : 0;
+    if (a >= 0x33 && a <= 0x38) return this.magByte(a - 0x33);
+    if (a === 0x51) return 26;
+    return this.regs[a];
+  }
+  magByte(i) { const v = this.mag[i >> 1] & 0xFFFF; return (i & 1) ? v & 0xFF : v >>> 8; }
+  next(a) {
+    const fread = this.regs[0x2A] & 2;
+    if (a === 0x06 || (fread && a === 0x05)) return (this.regs[0x5C] & 0x20) ? 0x33 : 0x01;
+    if (fread && a >= 0x01 && a < 0x05) return a + 2;
+    if (a === 0x38) return 0x33;
+    return (a + 1) & 0xFF;
+  }
+  set(a, v) {
+    if (a <= 0x08 || (a >= 0x0B && a <= 0x0D) || (a >= 0x32 && a <= 0x38)) return;
+    if (a === 0x2B && (v & 0x40)) { this.reset(); return; }
+    this.regs[a] = v;
+    if (a === 0x2A || a === 0x5B) this.restart(); else this.updInt();
+  }
+}
+
+/* FXAS21002C: 3-axis gyroscope, I2C address 0x20, INT1 = PTE0, INT2 = PTE1. */
+class Fxas21002 extends I2cSensor {
+  constructor(emu) { super(emu); this.int1 = [4, 0]; this.int2 = [4, 1]; this.rate = [0, 0, 0]; }
+  reset() {
+    this.emu.cancel(this.ev); this.ev = null;
+    this.regs.fill(0); this.regs[0x0C] = 0xD7; this.drdy = false; this.ptr = 0; this.rate = [0, 0, 0];
+    this.emu.ports[4].extDrive[0] = 1; this.emu.ports[4].extDrive[1] = 1;
+  }
+  active() { return this.regs[0x13] & 2; }
+  odr() { return [800, 400, 200, 100, 50, 25, 12.5, 12.5][(this.regs[0x13] >>> 2) & 7]; }
+  take() {
+    const s = this.emu.sense, k = 16 * (1 << (this.regs[0x0D] & 3));
+    this.rate = [s.gx, s.gy, s.gz].map(d => clampInt(d * k + (this.emu.rand() - 0.5) * 8, -32768, 32767));
+  }
+  updInt() {
+    const c = this.regs[0x14], hi = !!(c & 2), on = this.drdy && !!(c & 4), one = !!(c & 8);
+    this.drive(this.int1, on && one, hi); this.drive(this.int2, on && !one, hi);
+  }
+  get(a) {
+    if (a === 0x00 || a === 0x07) return this.drdy ? 0x0F : 0;
+    if (a >= 0x01 && a <= 0x06) {
+      const v = this.rate[(a - 1) >> 1] & 0xFFFF;
+      if (a === 0x01) { this.drdy = false; this.updInt(); }
+      return (a & 1) ? v >>> 8 : v & 0xFF;
+    }
+    if (a === 0x0B) return this.drdy ? 1 : 0;
+    if (a === 0x12) return 25;
+    return this.regs[a];
+  }
+  next(a) { return a === 0x06 ? 0x01 : (a + 1) & 0xFF; }
+  set(a, v) {
+    if (a <= 0x0C || a === 0x12) return;
+    if (a === 0x13 && (v & 0x40)) { this.reset(); return; }
+    this.regs[a] = v;
+    if (a === 0x13) this.restart(); else this.updInt();
   }
 }
 
@@ -723,6 +1362,10 @@ class Emulator {
     this.pauseOnFault = true; this.bounce = false; this.adcNoise = 0.0003;
     this.breakpoints = new Set();
     this.potFrac = {}; for (const p of BOARD.pots) this.potFrac[p.id] = 0.5;
+    // what the on-board sensors are experiencing: acceleration in g, magnetic field in microtesla,
+    // rotation in degrees/second, light 0..1, and where the touch slider is touched (null = not touched)
+    this.sense = { ax: 0, ay: 0, az: 1, mx: 20, my: 0, mz: -40, gx: 0, gy: 0, gz: 0, light: 0.6, touch: null };
+    this.onSpi = null;
     this.buttonDown = {};
 
     this.devices = new Map();
@@ -735,6 +1378,14 @@ class Emulator {
     this.uart = [new Lpuart(this, 0, 1, 68, 12), new Lpuart(this, 1, 1, 69, 13), new Lpuart(this, 2, 0, 70, 37)];
     this.adc = new Adc(this);
     this.ppb = new Ppb(this);
+    this.intmux = new Intmux(this);
+    this.lptmr = [new Lptmr(this, 0, 0, 52, 26), new Lptmr(this, 1, 1, 53, 32)];
+    this.rtc = new Rtc(this); this.wdog = new Wdog(this); this.dac = new Dac(this); this.crc = new Crc(this);
+    this.trng = new Trng(this); this.tsi = new Tsi(this);
+    this.lpspi = [new Lpspi(this, 0, 1, 60, 10), new Lpspi(this, 1, 1, 61, 11), new Lpspi(this, 2, 0, 62, 36)];
+    this.i2c = [new Lpi2c(this, 0, 1, 64, 14), new Lpi2c(this, 1, 1, 65, 15), new Lpi2c(this, 2, 0, 66, 39)];
+    this.accel = new Fxos8700(this); this.gyro = new Fxas21002(this);
+    this.i2c[0].bus.set(BOARD.i2c.accel, this.accel); this.i2c[0].bus.set(BOARD.i2c.gyro, this.gyro);
     const map = (page, dev) => this.devices.set(page, dev);
     map(0x4007B, this.scg); map(0x4007A, this.pcc[0]); map(0x400FA, this.pcc[1]);
     this.ports.forEach((p, i) => map(0x4005A + i, p));
@@ -744,15 +1395,22 @@ class Emulator {
     map(0x400C4, this.uart[0]); map(0x400C5, this.uart[1]); map(0x40046, this.uart[2]);
     map(0x40066, this.adc);
     map(0xE000E, this.ppb);
-    for (const page in STUB_PAGES) map(+page, new Stub(this, STUB_PAGES[page]));
+    map(0x40024, this.intmux); map(0x40034, this.lptmr[0]); map(0x400B5, this.lptmr[1]);
+    map(0x40038, this.rtc); map(0x40076, this.wdog); map(0x4006A, this.dac); map(0x40078, this.crc);
+    map(0x400A5, this.trng); map(0x40062, this.tsi);
+    map(0x400BC, this.lpspi[0]); map(0x400BD, this.lpspi[1]); map(0x4003E, this.lpspi[2]);
+    map(0x400C0, this.i2c[0]); map(0x400C1, this.i2c[1]); map(0x40042, this.i2c[2]);
+    for (const page in STUB_PAGES) map(+page, new Stub(this, STUB_PAGES[page], +page));
     this.clocked = [this.lpit, ...this.tpm];
     this.devList = [...new Set(this.devices.values())];
 
     for (const b of BOARD.buttons) {
       const p = this.ports[b.port];
       p.attached[b.pin] = 'button ' + b.id;
-      if (b.debounced) p.extPull[b.pin] = 1;
+      if (b.pull) p.extPull[b.pin] = 1;
     }
+    this.ports[BOARD.light.port].attached[BOARD.light.pin] = 'light sensor';
+    for (const t of BOARD.touch) this.ports[t.port].attached[t.pin] = 'touch slider';
     this.reset();
   }
 
@@ -775,7 +1433,13 @@ class Emulator {
     for (const d of this.clocked) d.settle();
     apply();
     const hz = this.scg.coreHz();
-    if (hz !== this.coreHz) { this.timeAcc = this.now(); this.cycMark = this.cycles; this.coreHz = hz; }
+    if (hz !== this.coreHz) {
+      const k = hz / this.coreHz;
+      this.timeAcc = this.now(); this.cycMark = this.cycles; this.coreHz = hz;
+      // events that were set in real time keep their real-time deadline at the new CPU speed
+      for (const ev of this.queue) if (ev.sec && !ev.dead) ev.t = this.cycles + (ev.t - this.cycles) * k;
+      this.queue.sort((a, b) => a.t - b.t); this.updLimit();
+    }
     for (const d of this.clocked) d.resched();
   }
 
@@ -789,6 +1453,9 @@ class Emulator {
     return ev;
   }
   cancel(ev) { if (ev) ev.dead = true; }
+  /* Run fn after a time in seconds (stays correct if the program changes the CPU clock meanwhile). */
+  after(sec, fn) { const ev = this.schedule(this.cycles + sec * this.coreHz, fn); ev.sec = true; return ev; }
+  requestReset(why) { this.resetRequested = why || true; this.irqCheck = true; }
   updLimit() {
     const q = this.queue;
     while (q.length && q[0].dead) q.shift();
@@ -805,14 +1472,31 @@ class Emulator {
   rand() { let x = this.seed; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.seed = x; return (x >>> 0) / 4294967296; }
   noise() { return this.adcNoise ? (this.rand() + this.rand() + this.rand() - 1.5) * 2 * this.adcNoise : 0; }
   potVolts(id) { const p = BOARD.pots.find(q => q.id === id); return p ? this.potFrac[id] * p.maxVolts : 0; }
-  analog(ch) {
+  analog(ch, muxB) {
     for (const p of BOARD.pots) if (p.channel === ch) return this.potVolts(p.id);
+    if (ch === BOARD.light.channel && muxB) return this.lightVolts();
+    if (ch === 23) return this.dac.volts();
     if (ch === 26) return 0.716;
     if (ch === 27) return 1.0;
     if (ch === 29) return VREF;
     return 0;
   }
   analogDiff(ch) { return ch === 0 ? this.potVolts('VR1') - this.potVolts('VR2') : 0; }
+  lightVolts() { return 0.05 + 3.0 * Math.max(0, Math.min(1, this.sense.light)); }
+  /* Capacitance in pF seen by a TSI channel. The slider is two wedge-shaped pads on channels 2 and 3. */
+  touchCap(ch) {
+    const t = this.sense.touch, i = BOARD.touch.findIndex(q => q.channel === ch);
+    if (i < 0) return 6;
+    if (t === null || t === undefined) return 20;
+    return 24 + 12 * (i === 0 ? 1 - t : t);
+  }
+  /* Set the board's orientation: pitch and roll in degrees (0, 0 = lying flat, component side up). */
+  setTilt(pitch, roll) {
+    const p = pitch * Math.PI / 180, r = roll * Math.PI / 180, s = this.sense;
+    s.ax = -Math.sin(r) * Math.cos(p); s.ay = Math.sin(p); s.az = Math.cos(p) * Math.cos(r);
+    // Earth's field (about 20 uT north, 40 uT down) as seen from the tilted board
+    s.mx = 20 * Math.cos(r) + 40 * Math.sin(r) * Math.cos(p); s.my = -40 * Math.sin(p); s.mz = -40 * Math.cos(p) * Math.cos(r) + 20 * Math.sin(r);
+  }
   setPot(id, frac) { this.potFrac[id] = Math.max(0, Math.min(1, frac)); }
   press(id, down) {
     const b = BOARD.buttons.find(q => q.id === id);
@@ -832,6 +1516,12 @@ class Emulator {
       this.schedule(t, () => port.setExt(b.pin, this.buttonDown[id] ? 0 : -1));
     } else port.setExt(b.pin, target);
     this.irqCheck = true;
+    if (b.nmi && down && port.mux(b.pin) === 7) {
+      if (this.f8[0x40D] & 4) {
+        this.pend[2] = 1;
+        this.warnOnce('nmi', 'SW2 was pressed while PTA4 is still the NMI pin, so the non-maskable interrupt handler ran. To use SW2 as a normal button, set PORTA PCR4 MUX to 1 (GPIO).');
+      } else this.warnOnce('nmi-off', 'SW2 was pressed. PTA4 is still set to its NMI function (not GPIO), and NMI is disabled in the flash options, so nothing happens.');
+    }
   }
   /* Brightness 0..1 of a board or shield LED */
   led(id) {
@@ -937,9 +1627,11 @@ class Emulator {
     this.sleeping = false; this.irqCheck = false; this.resetRequested = false; this.pinsDirty = true;
     this.stopReason = null; this.faultText = null; this.seed = 0x2545F491;
     this.pcc.forEach(p => p.reset()); this.scg.reset();
+    this.coreHz = this.scg.coreHz();
     for (const d of this.devList) if (d !== this.scg && d.reset && !this.pcc.includes(d)) d.reset();
     this.coreHz = this.scg.coreHz();
     this.lpit.tickNow = 0;
+    this.accel.reset(); this.gyro.reset();
     for (const id in this.buttonDown) {
       const b = BOARD.buttons.find(q => q.id === id);
       this.ports[b.port].extDrive[b.pin] = this.buttonDown[id] ? 0 : -1;
@@ -1008,6 +1700,7 @@ class Emulator {
     const dev = this.devices.get(a >>> 12);
     if (!dev) this.fault(`write to invalid address ${hex(a)}`);
     const off = a & 0xFFF;
+    if (dev.writeSized) { dev.writeSized(off, v >>> 0, size); return; }
     if (size !== 4) {
       const sh = (off & 3) * 8, mask = (size === 1 ? 0xFF : 0xFFFF) << sh;
       v = ((dev.read(off & ~3) & ~mask) | ((v << sh) & mask)) >>> 0;
@@ -1017,7 +1710,7 @@ class Emulator {
 
   /* ---------- interrupts and exceptions ---------- */
   setIrq(n, level) {
-    if (n > 31) return;
+    if (n > 31) { this.intmux.setSrc(n - 32, level); return; }
     const e = 16 + n;
     if (level) { if (!this.line[e]) { this.line[e] = 1; this.pend[e] = 1; this.irqCheck = true; } }
     else this.line[e] = 0;
@@ -1408,7 +2101,12 @@ class Emulator {
       try {
         while (this.cycles < end && this.stopReason === null) {
           if (this.cycles >= this.nextEvent) this.runEvents();
-          if (this.resetRequested) { this.reset(); this.logMsg('info', 'The program requested a system reset.'); return this.stopReason; }
+          if (this.resetRequested) {
+            const why = this.resetRequested;
+            this.reset(); this.resets = (this.resets || 0) + 1;
+            this.logMsg(why === true ? 'info' : 'error', why === true ? 'The program requested a system reset.' : why);
+            return this.stopReason;
+          }
           if (this.irqCheck) this.serviceInterrupts();
           if (this.sleeping) {
             this.cycles = Math.max(this.cycles + 1, Math.min(end, this.nextEvent));
