@@ -6,14 +6,14 @@ This is a pretend KL28Z board that runs in your browser. Use it when you don't h
 
 1. Build your lab in Keil like normal (F7).
 2. Double-click `KL28Z Emulator.html`. It opens in Chrome or Edge.
-3. Click **Open program…** and pick the `.axf` file from your lab's `Objects` folder, for example `Objects\Lab7.axf`. You can also drag the file onto the page.
+3. Click **Open program** and pick the `.axf` file from your lab's `Objects` folder, for example `Objects\Lab7.axf`. You can also drag the file onto the page.
 4. It starts running straight away.
 
 If you change your code, build again in Keil. The page notices the new file and restarts by itself (Chrome and Edge only).
 
 ### The easier way: link your labs folder
 
-1. Click **Link folder…** and pick the folder that holds all your labs. Say yes when the browser asks for permission.
+1. Click **Open folder** and pick the folder that holds all your labs. Say yes when the browser asks for permission.
 2. A green **Connected** light comes on, and a list at the top shows every lab you have built. Pick one to run it.
 3. Next time you open the page, click **Reconnect**. The browser asks for permission again each visit.
 
@@ -66,7 +66,7 @@ Under the VR sliders there are two **spare** sliders. Pick an ADC channel for on
 - **Controls** are in the column on the left of the page.
 - **Download HTML file** (bottom left, only on the website): saves the whole emulator as one file you can open without the internet. It asks for a password the first time.
 - **Clear cache** (bottom left): makes the page forget the linked folder, your settings, the watch lists and the download password. Files on your computer are not touched.
-- **Unlink**: the button under Link folder makes the page forget the folder. Nothing on your computer is deleted.
+- **Unlink**: the button under Open folder makes the page forget the folder. Nothing on your computer is deleted.
 - **Code editor**: once a folder is linked, its `.c` and `.h` files are listed on the left as folders you can open and close. Click a file to open it. The code is coloured (keywords, types, numbers, text, comments) and has line numbers. You can move between files without saving: changed files get a red dot in the list. **Save changes** (or Ctrl+S) saves all of them together, and **Discard changes** throws them all away after asking you to confirm. Tab and Shift+Tab indent the selected lines, Ctrl+/ turns lines into comments and back, and the **Files** button hides the list. It saves to the real file on your computer. Then press F7 in Keil to build. The page cannot build by itself. When the build finishes, the emulator restarts with the new program.
 
 ## Buttons at the top

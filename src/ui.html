@@ -30,7 +30,7 @@
   input[type=checkbox] { accent-color: var(--green); vertical-align: -2px; }
   label { cursor: pointer; }
 
-  body { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+  body { display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; }
   header { display: flex; flex-direction: column; gap: 18px; padding: 20px 16px 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--night); border-right: 1px solid var(--line); z-index: 5; }
   header h1 { margin: 0 0 4px; font-size: 26px; font-weight: bold; letter-spacing: -0.03em; line-height: 1; color: var(--green); white-space: nowrap; }
   header h1 span { color: var(--white); }
@@ -39,7 +39,7 @@
   .group { display: flex; flex-direction: column; gap: 2px; }
   .group > b { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
   .group button, .group select { width: 100%; text-align: left; }
-  .group .line { display: flex; gap: 2px; } .group .line button { text-align: center; padding-left: 6px; padding-right: 6px; }
+  .group .line { display: flex; gap: 2px; } .group .line button { text-align: center; padding-left: 6px; padding-right: 6px; flex: 1 1 0; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .group label { margin-top: 6px; font-size: 13px; }
   .group.end { margin-top: auto; }
   #progs { margin-top: 4px; }
@@ -151,8 +151,10 @@
   <h1>kl28z<span class="caret"></span> <span>emulator</span></h1>
   <div class="group">
     <b>Program</b>
-    <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program…</button>
-    <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Link folder…</button>
+    <div class="line">
+      <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program</button>
+      <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Open folder</button>
+    </div>
     <button id="unlink" hidden title="Forget the linked folder. Nothing on your computer is deleted.">Unlink</button>
     <select id="progs" hidden title="Programs found in the linked folder"></select>
     <span id="conn" title="Shows whether the page is connected to a folder on this computer"><i></i><span>No folder linked</span></span>
@@ -188,8 +190,8 @@
     <b>Start here</b>
     <ol>
       <li>Build your lab in Keil as usual (F7).</li>
-      <li>Click <b>Open program…</b> and pick the <span class="mono">.axf</span> file in the project's <span class="mono">Objects</span> folder, or drop it on this page.
-        Or click <b>Link folder…</b> once, pick the folder that holds all your labs, and choose a lab from the list.</li>
+      <li>Click <b>Open program</b> and pick the <span class="mono">.axf</span> file in the project's <span class="mono">Objects</span> folder, or drop it on this page.
+        Or click <b>Open folder</b> once, pick the folder that holds all your labs, and choose a lab from the list.</li>
       <li>It runs straight away. Build again in Keil and the page reloads the new program by itself.</li>
     </ol>
   </div>
@@ -849,7 +851,7 @@ const editor = new CodeEditor($('editor'), {
   read: async path => (await srcFiles.get(path).getFile()).text(),
   write: async (path, text) => { const w = await srcFiles.get(path).createWritable(); await w.write(text); await w.close(); },
   emptyText: window.showDirectoryPicker
-    ? 'Click “Link folder…” at the top and pick the folder that holds your labs. Their .c and .h files then appear in the list on the left.'
+    ? 'Click “Open folder” on the left and pick the folder that holds your labs. Their .c and .h files then appear in the list on the left.'
     : 'Editing files needs Chrome or Edge.',
   savedText: 'Saved. Press F7 in Keil to build.',
 });
@@ -919,7 +921,7 @@ if (window.showDirectoryPicker) {
     try { await idb('readwrite', st => st.delete('dir')); } catch (e) {}
     dirHandle = null; progList = []; srcFiles.clear(); editor.setFiles([]);
     $('progs').hidden = true; $('progs').textContent = ''; $('unlink').hidden = true;
-    $('link').textContent = 'Link folder…'; $('link').title = "Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.";
+    $('link').textContent = 'Open folder'; $('link').title = "Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.";
     setConn('', 'No folder linked');
   });
   // a folder linked on an earlier visit: the browser asks once per visit before letting the page read it again
