@@ -130,10 +130,7 @@
   #log time { color: var(--muted); margin-right: 10px; font-family: Consolas, monospace; font-size: 12px; }
   .chip-x { display: inline-flex; gap: 4px; align-items: center; background: var(--inset); padding: 2px 2px 2px 10px; font-size: 12px; }
   .chip-x button { background: none; padding: 0 8px; }
-  #code { width: 100%; height: 440px; resize: vertical; background: #000; color: var(--white); border: 0; outline: 1px solid var(--line); padding: 12px; font: 13px/1.5 Consolas, "DejaVu Sans Mono", monospace; tab-size: 4; white-space: pre; }
-  #code:focus { outline-color: var(--green); }
-  #srcsel { min-width: 260px; max-width: 100%; }
-  #savestate { font-size: 13px; } #savestate.dirty { color: var(--red); } #savestate.saved { color: var(--green); }
+  #editor { height: 560px; resize: vertical; overflow: hidden; --ce-bg: #000; --ce-panel: var(--inset); --ce-line: var(--line); --ce-text: var(--white); --ce-muted: var(--muted); --ce-accent: var(--green); --ce-danger: var(--red); }
   details { color: var(--soft); } details summary { cursor: pointer; font-weight: bold; color: var(--white); }
   details ul { margin: 10px 0 0; padding-left: 20px; }
   details li { margin: 5px 0; }
@@ -353,13 +350,8 @@
   <section class="wide">
     <h2>Code editor <small>edit the lab's source files on this computer</small></h2>
     <div class="body">
-      <div class="row" style="margin-bottom:8px">
-        <select id="srcsel" disabled><option value="">Link a folder to edit its files</option></select>
-        <button id="save" disabled title="Ctrl+S">Save to disk</button>
-        <span id="savestate" class="dim"></span>
-      </div>
-      <textarea id="code" spellcheck="false" wrap="off" disabled placeholder="Click “Link folder…” at the top and pick the folder that holds your labs. Their .c and .h files then open here, and Save writes straight to the real file."></textarea>
-      <div class="note" style="margin-bottom:0">Saving changes the real file on your computer. The page cannot compile: after saving, press F7 in Keil (Keil asks to reload the changed file) and the emulator restarts with the new build by itself.</div>
+      <div id="editor"></div>
+      <div class="note" style="margin:10px 0 0">Saving changes the real file on your computer. The page cannot compile: after saving, press F7 in Keil (Keil asks to reload the changed file) and the emulator restarts with the new build by itself.</div>
     </div>
   </section>
 
@@ -382,6 +374,7 @@
 <footer><p>kl28z_ emulator · vibecoded · <a href="https://github.com/asharadeel/kl28z-web-e">github.com/asharadeel/kl28z-web-e</a></p></footer>
 
 <script src="core.js"></script>
+<script src="editor.js"></script>
 <script>
 (function () {
 'use strict';
@@ -829,7 +822,21 @@ $('open').addEventListener('click', async () => {
   } else $('picker').click();
 });
 /* A linked folder: every built program inside it is listed, and the folder is remembered between visits. */
-let dirHandle = null, progList = [], srcList = [], srcOpen = null, srcSaved = '';
+let dirHandle = null, progList = [];
+/* The code editor is a separate component (editor.js). Here it is only told how to read and write the linked folder's files. */
+const srcFiles = new Map();   // path -> file handle
+const editor = new CodeEditor($('editor'), {
+  read: async path => (await srcFiles.get(path).getFile()).text(),
+  write: async (path, text) => { const w = await srcFiles.get(path).createWritable(); await w.write(text); await w.close(); },
+  emptyText: window.showDirectoryPicker
+    ? 'Click “Link folder…” at the top and pick the folder that holds your labs. Their .c and .h files then appear in the list on the left.'
+    : 'Editing files needs Chrome or Edge.',
+  savedText: 'Saved. Press F7 in Keil to build.',
+});
+window.editor = editor;
+addEventListener('beforeunload', e => { if (editor.dirty) { e.preventDefault(); e.returnValue = ''; } });
+// if Keil (or anything else) changes the open file and there are no unsaved edits here, show the new text
+setInterval(() => editor.reloadIfClean(), 2000);
 function setConn(state, text) { $('conn').className = state; $('conn').lastElementChild.textContent = text; $('conn').title = text; }
 const idb = (mode, fn) => new Promise((res, rej) => {
   const o = indexedDB.open('kl28z', 1);
@@ -851,15 +858,9 @@ async function scanFolder() {
   await walk(dirHandle, '', 0);
   found.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
   progList = found;
-  srcs.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
-  srcList = srcs;
-  const ss = $('srcsel'), was = srcOpen && srcOpen.path;
-  ss.textContent = '';
-  ss.append(el('option', { value: '', textContent: srcs.length ? `Choose a file (${srcs.length})` : 'No .c or .h files found' }));
-  srcs.forEach((p, i) => ss.append(el('option', { value: String(i), textContent: p.path })));
-  ss.disabled = !srcs.length;
-  const again = srcs.findIndex(p => p.path === was);
-  if (again >= 0) { ss.value = String(again); srcOpen = srcs[again]; }
+  srcFiles.clear();
+  for (const p of srcs) srcFiles.set(p.path, p.handle);
+  editor.setFiles(srcs.map(p => p.path));
   setConn('on', `Connected: ${dirHandle.name}`);
   const sel = $('progs'), cur = sel.value;
   sel.textContent = '';
@@ -888,47 +889,9 @@ if (window.showDirectoryPicker) {
     catch (e) { banner('Could not open ' + p.path + ': ' + e.message); }
     // offer that lab's main.c in the editor if nothing is open yet
     const lab = p.path.replace(/Objects\/[^/]*$/i, '');
-    const main = srcList.findIndex(q => q.path.startsWith(lab) && /(^|\/)main\.c$/i.test(q.path));
-    if (main >= 0 && !srcOpen) { $('srcsel').value = String(main); openSource(); }
+    const main = [...srcFiles.keys()].find(q => q.startsWith(lab) && /(^|\/)main\.c$/i.test(q));
+    if (main && editor.path === null) editor.open(main);
   });
-  const dirty = () => srcOpen && $('code').value !== srcSaved;
-  const showState = () => {
-    const st = $('savestate');
-    st.className = dirty() ? 'dirty' : 'saved';
-    st.textContent = !srcOpen ? '' : dirty() ? 'Unsaved changes' : 'Saved. Press F7 in Keil to build.';
-    $('save').disabled = !dirty();
-  };
-  async function openSource() {
-    const p = srcList[+$('srcsel').value];
-    if ($('srcsel').value === '' || !p) return;
-    if (dirty() && !confirm('Discard the unsaved changes to ' + srcOpen.path + '?')) { $('srcsel').value = String(srcList.indexOf(srcOpen)); return; }
-    try {
-      const text = await (await p.handle.getFile()).text();
-      srcOpen = p; srcSaved = text; $('code').value = text; $('code').disabled = false; $('code').scrollTop = 0;
-      showState(); $('savestate').textContent = '';
-    } catch (e) { banner('Could not open ' + p.path + ': ' + e.message); }
-  }
-  async function saveSource() {
-    if (!dirty()) return;
-    try {
-      const w = await srcOpen.handle.createWritable();
-      await w.write($('code').value); await w.close();
-      srcSaved = $('code').value; showState();
-    } catch (e) { banner('Could not save ' + srcOpen.path + ': ' + e.message); }
-  }
-  $('srcsel').addEventListener('change', openSource);
-  $('save').addEventListener('click', saveSource);
-  $('code').addEventListener('input', showState);
-  $('code').addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveSource(); }
-    else if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '\t'); }
-  });
-  addEventListener('beforeunload', e => { if (dirty()) { e.preventDefault(); e.returnValue = ''; } });
-  // if Keil (or anything else) changes the open file and there are no unsaved edits here, show the new text
-  setInterval(async () => {
-    if (!srcOpen || dirty()) return;
-    try { const t = await (await srcOpen.handle.getFile()).text(); if (t !== srcSaved && !dirty()) { srcSaved = t; $('code').value = t; } } catch (e) {}
-  }, 2000);
   // a folder linked on an earlier visit: the browser asks once per visit before letting the page read it again
   idb('readonly', st => st.get('dir')).then(async h => {
     if (!h) return;
