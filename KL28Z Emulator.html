@@ -51,6 +51,15 @@
   #conn.on { color: var(--white); } #conn.on i { background: var(--green); box-shadow: 0 0 8px var(--green); }
   #conn.wait i { background: var(--red); }
   #page { min-width: 0; }
+  section[hidden] { display: none; }
+  .boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .boards .pcb { margin-bottom: 0; }
+  @media (max-width: 1250px) { .boards { grid-template-columns: 1fr; } }
+  #config summary { cursor: pointer; font-weight: bold; padding: 7px 14px; background: #222722; color: var(--white); list-style-position: inside; }
+  #config summary:hover { background: var(--white); color: var(--night); }
+  #winlist { background: var(--inset); padding: 6px 10px 10px; }
+  #winlist label { display: block; margin-top: 6px; font-size: 13px; }
+  #winlist small { color: var(--muted); }
   @media (max-width: 900px) { body { display: block; } header { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
   #banner { display: none; margin: 16px 24px 0; padding: 12px 16px; background: var(--red); color: var(--night); font-weight: bold; }
   #banner.info { background: var(--green); }
@@ -176,6 +185,13 @@
     </label>
     <label class="dim" title="Reload and restart when Keil rebuilds the file"><input type="checkbox" id="autoreload" checked> reload on rebuild</label>
   </div>
+  <div class="group">
+    <b>Config</b>
+    <details id="config">
+      <summary title="Choose which windows are shown, like the View menu in Keil">Windows</summary>
+      <div id="winlist"></div>
+    </details>
+  </div>
   <div class="group end">
     <button id="download" title="Save this whole emulator as one HTML file. Open that file in Chrome or Edge and it works without the internet.">Download HTML file</button>
     <button id="clearcache" title="Forget everything this page has remembered in this browser: the linked folder, your settings, the watch lists and the download password.">Clear cache</button>
@@ -196,9 +212,9 @@
     </ol>
   </div>
 
-  <section>
+  <section class="wide" data-win="board">
     <h2>Board<span class="seg" id="mode"><button data-m="picture" title="A drawing of the whole board with everything on it">Board picture</button><button data-m="simple" title="Only the LEDs, buttons and knobs">Simple</button></span></h2>
-    <div class="body">
+    <div class="body boards">
     <div class="pcb">
       <h3>FRDM-KL28Z</h3>
       <div class="note" id="modehint"></div>
@@ -307,21 +323,7 @@
     </div>
   </section>
 
-  <section>
-    <h2>Serial terminal <small>LPUART0, the board's USB serial port (replaces CoolTerm)</small></h2>
-    <div class="body">
-    <div id="term" tabindex="0"></div>
-    <div class="row" style="margin-top:10px">
-      <label class="dim">Baud <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></label>
-      <label class="dim">Enter sends <select id="eol"><option value="crlf" selected>CR+LF</option><option value="lf">LF</option><option value="cr">CR</option></select></label>
-      <label class="dim"><input type="checkbox" id="echo" checked> local echo</label>
-      <button id="clear">Clear</button>
-      <span class="dim" id="termhint">Click the terminal and type.</span>
-    </div>
-    </div>
-  </section>
-
-  <section>
+  <section data-win="watch">
     <h2>Watch variables <small>live values of your globals</small></h2>
     <div class="body">
     <div class="row" style="margin-bottom:8px">
@@ -334,7 +336,7 @@
     </div>
   </section>
 
-  <section>
+  <section data-win="cpu">
     <h2>Processor <small>where the program is now</small></h2>
     <div class="body">
     <div id="cpuline" style="margin-bottom:8px"></div>
@@ -348,30 +350,44 @@
     </div>
   </section>
 
-  <section>
+  <section data-win="pins">
     <h2>Pins in use <small>how your code has set up each pin</small></h2>
     <div class="body">
     <table id="pins"><thead><tr><th>Pin</th><th>Configured as</th><th>Level</th><th>Connected to</th></tr></thead><tbody></tbody></table>
     </div>
   </section>
 
-  <section>
+  <section data-win="log">
     <h2>Messages <small>mistakes that would break the real board</small></h2>
     <div class="body">
     <div id="log"><div class="dim">Warnings about things that would go wrong on the real board appear here.</div></div>
     </div>
   </section>
 
-  <section class="wide">
+  <section class="wide" data-win="key">
     <h2>What is what <small>the white letters on the two drawings</small></h2>
     <div class="body"><div id="legend"></div></div>
   </section>
 
-  <section class="wide">
+  <section class="wide" data-win="editor">
     <h2>Code editor <small>edit the lab's source files on this computer</small></h2>
     <div class="body">
       <div id="editor"></div>
       <div class="note" style="margin:10px 0 0">Saving changes the real file on your computer. The page cannot compile: after saving, press F7 in Keil (Keil asks to reload the changed file) and the emulator restarts with the new build by itself.</div>
+    </div>
+  </section>
+
+  <section class="wide" data-win="serial">
+    <h2>Serial terminal <small>LPUART0, the board's USB serial port (replaces CoolTerm)</small></h2>
+    <div class="body">
+    <div id="term" tabindex="0"></div>
+    <div class="row" style="margin-top:10px">
+      <label class="dim">Baud <select id="baud"><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option></select></label>
+      <label class="dim">Enter sends <select id="eol"><option value="crlf" selected>CR+LF</option><option value="lf">LF</option><option value="cr">CR</option></select></label>
+      <label class="dim"><input type="checkbox" id="echo" checked> local echo</label>
+      <button id="clear">Clear</button>
+      <span class="dim" id="termhint">Click the terminal and type.</span>
+    </div>
     </div>
   </section>
 
@@ -3462,6 +3478,36 @@ for (const id of ['speed', 'autoreload', 'ledhigh']) {
   if (was !== null) { if (box) e.checked = was === '1'; else e.value = was; e.dispatchEvent(new Event('change')); }
   e.addEventListener('change', () => store.set(id, box ? (e.checked ? '1' : '0') : e.value));
 }
+/* Config: which windows are shown. The names in brackets are what Keil calls the same window. */
+const WINDOWS = [['board', 'Board', ''], ['watch', 'Watch variables', 'Watch 1'], ['cpu', 'Processor', 'Registers'], ['pins', 'Pins in use', 'Peripherals'],
+  ['log', 'Messages', 'Command'], ['key', 'What is what', ''], ['editor', 'Code editor', 'source files'], ['serial', 'Serial terminal', 'UART #1']];
+function showWindow(key, on) {
+  const sec = document.querySelector('section[data-win="' + key + '"]'), box = $('win-' + key);
+  if (!sec) return;
+  sec.hidden = !on; box.checked = on; store.set('win-' + key, on ? '1' : '0');
+}
+for (const [key, name, keil] of WINDOWS) {
+  const box = el('input', { type: 'checkbox', id: 'win-' + key, checked: store.get('win-' + key) !== '0' });
+  $('winlist').append(el('label', {}, box, ' ' + name + ' ', el('small', { textContent: keil ? '(' + keil + ')' : '' })));
+  box.addEventListener('change', () => showWindow(key, box.checked));
+  showWindow(key, box.checked);
+}
+
+/* For other tools. A page on the web cannot be reached from outside the browser, but anything that can run script in this tab
+   (a browser extension, browser automation, the DevTools console) can drive the emulator through window.kl28z. */
+window.kl28z = {
+  load: (arrayBuffer, name) => loadBuffer(arrayBuffer, name || 'program.axf', false),
+  run: () => setRunning(true), pause: () => setRunning(false), reset: () => $('reset').click(),
+  press: (id, down) => emu.press(id, down !== false), release: id => emu.press(id, false),
+  pot: (id, fraction) => emu.setPot(id, fraction),
+  type: text => termSend(text),
+  serial: () => termText,
+  leds: () => Object.fromEntries(BOARD.leds.map(l => [l.id, emu.led(l.id)])),
+  state: () => ({ loaded: !!emu.loaded, running, seconds: emu.loaded ? emu.now() : 0, program: emu.imageName || null, at: emu.loaded ? emu.symbolize(emu.pc) : null }),
+  window: (key, show) => showWindow(key, show !== false),
+  editor,
+};
+
 /* Download: the page is one file, so the download is simply this page. It asks for a password once per browser.
    Only a hash of the password is kept here. This keeps casual visitors out; it is not real security, because the page itself is public. */
 const PASS_HASH = '5f16575ee59bb8e67126f919e11436953cbf2f8b1555a6a27e73c473c64593b5';
