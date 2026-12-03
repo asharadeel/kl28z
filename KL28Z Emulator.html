@@ -30,20 +30,28 @@
   input[type=checkbox] { accent-color: var(--green); vertical-align: -2px; }
   label { cursor: pointer; }
 
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 12px 24px; position: sticky; top: 0; background: var(--night); border-bottom: 1px solid var(--line); z-index: 5; }
-  header h1 { margin: 0 10px 0 0; font-size: 26px; font-weight: bold; letter-spacing: -0.03em; line-height: 1; color: var(--green); white-space: nowrap; }
+  body { display: grid; grid-template-columns: 250px minmax(0, 1fr); align-items: start; }
+  header { display: flex; flex-direction: column; gap: 18px; padding: 20px 16px 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--night); border-right: 1px solid var(--line); z-index: 5; }
+  header h1 { margin: 0 0 4px; font-size: 26px; font-weight: bold; letter-spacing: -0.03em; line-height: 1; color: var(--green); white-space: nowrap; }
   header h1 span { color: var(--white); }
   .caret { display: inline-block; width: .52em; height: .1em; margin-left: .05em; vertical-align: -0.06em; background: currentColor; animation: caret-blink 1.05s steps(1, end) infinite; }
   @keyframes caret-blink { 50% { opacity: 0; } }
-  .group { display: flex; gap: 2px; align-items: center; }
-  .group select { margin-left: 6px; }
-  #progs { max-width: 260px; }
-  #file { color: var(--green); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; }
-  #status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
-  #conn { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); padding: 0 6px 0 10px; max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group { display: flex; flex-direction: column; gap: 2px; }
+  .group > b { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .group button, .group select { width: 100%; text-align: left; }
+  .group .line { display: flex; gap: 2px; } .group .line button { text-align: center; padding-left: 6px; padding-right: 6px; }
+  .group label { margin-top: 6px; font-size: 13px; }
+  .group.end { margin-top: auto; }
+  #progs { margin-top: 4px; }
+  #file { color: var(--green); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; margin-top: 6px; }
+  #status { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; min-height: 2.6em; margin-top: 6px; }
+  #conn { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); margin-top: 8px; overflow: hidden; white-space: nowrap; }
+  #conn span { overflow: hidden; text-overflow: ellipsis; }
   #conn i { width: 9px; height: 9px; border-radius: 50%; background: #4a514b; flex: none; }
   #conn.on { color: var(--white); } #conn.on i { background: var(--green); box-shadow: 0 0 8px var(--green); }
   #conn.wait i { background: var(--red); }
+  #page { min-width: 0; }
+  @media (max-width: 900px) { body { display: block; } header { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
   #banner { display: none; margin: 16px 24px 0; padding: 12px 16px; background: var(--red); color: var(--night); font-weight: bold; }
   #banner.info { background: var(--green); }
 
@@ -142,28 +150,37 @@
 <header>
   <h1>kl28z<span class="caret"></span> <span>emulator</span></h1>
   <div class="group">
+    <b>Program</b>
     <button id="open" class="primary" title="Pick one program file (.axf, .hex or .bin)">Open program…</button>
     <button id="link" title="Pick the folder that holds your labs once. Every built program in it is then listed here, and the page remembers the folder.">Link folder…</button>
     <button id="unlink" hidden title="Forget the linked folder. Nothing on your computer is deleted.">Unlink</button>
     <select id="progs" hidden title="Programs found in the linked folder"></select>
     <span id="conn" title="Shows whether the page is connected to a folder on this computer"><i></i><span>No folder linked</span></span>
+    <span id="file">no program loaded</span>
   </div>
-  <span id="file">no program loaded</span>
   <div class="group">
-    <button id="run" disabled>Run</button>
-    <button id="step" disabled title="Run one instruction">Step</button>
-    <button id="reset" disabled title="Same as the board's reset button">Reset</button>
+    <b>Run</b>
+    <div class="line">
+      <button id="run" disabled>Run</button>
+      <button id="step" disabled title="Run one instruction">Step</button>
+      <button id="reset" disabled title="Same as the board's reset button">Reset</button>
+    </div>
+    <span id="status"></span>
+    <label class="dim">Speed
+      <select id="speed" style="margin-top:4px">
+        <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="1" selected>1× (real time)</option>
+        <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+      </select>
+    </label>
+    <label class="dim" title="Reload and restart when Keil rebuilds the file"><input type="checkbox" id="autoreload" checked> reload on rebuild</label>
   </div>
-  <label class="dim">Speed
-    <select id="speed">
-      <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="1" selected>1× (real time)</option>
-      <option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
-    </select>
-  </label>
-  <label class="dim" title="Reload and restart when Keil rebuilds the file"><input type="checkbox" id="autoreload" checked> reload on rebuild</label>
-  <span id="status"></span>
+  <div class="group end">
+    <button id="download" title="Save this whole emulator as one HTML file. Open that file in Chrome or Edge and it works without the internet.">Download HTML file</button>
+    <button id="clearcache" title="Forget everything this page has remembered in this browser: the linked folder, your settings, the watch lists and the download password.">Clear cache</button>
+  </div>
   <input type="file" id="picker" accept=".axf,.elf,.hex,.bin" hidden>
 </header>
+<div id="page">
 <div id="banner"></div>
 
 <main>
@@ -373,6 +390,8 @@
   </section>
 </main>
 <footer><p>kl28z_ emulator · written by Ashar Adeel · <a href="https://github.com/asharadeel/kl28z">github.com/asharadeel/kl28z</a></p></footer>
+
+</div>
 
 <script>
 /* KL28Z emulator core: Cortex-M0+ CPU plus the MKL28Z512 peripherals used by the labs.
@@ -3430,6 +3449,51 @@ setInterval(async () => {
 if (!window.showOpenFilePicker) { $('autoreload').parentElement.style.display = 'none'; }
 
 window.loadProgram = (buf, name) => loadBuffer(buf, name, false);
+
+/* Things the page remembers between visits. Every key starts with "kl28z", because other pages on the same site share this storage. */
+const store = {
+  get(k) { try { return localStorage.getItem('kl28z-' + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('kl28z-' + k, v); } catch (e) {} try { sessionStorage.setItem('kl28z-' + k, v); } catch (e) {} },
+};
+for (const id of ['speed', 'autoreload', 'ledhigh']) {
+  const e = $(id), box = e.type === 'checkbox', was = store.get(id);
+  if (was !== null) { if (box) e.checked = was === '1'; else e.value = was; e.dispatchEvent(new Event('change')); }
+  e.addEventListener('change', () => store.set(id, box ? (e.checked ? '1' : '0') : e.value));
+}
+/* Download: the page is one file, so the download is simply this page. It asks for a password once per browser.
+   Only a hash of the password is kept here. This keeps casual visitors out; it is not real security, because the page itself is public. */
+const PASS_HASH = '5f16575ee59bb8e67126f919e11436953cbf2f8b1555a6a27e73c473c64593b5';
+async function sha256(text) {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function unlocked() {
+  if (store.get('unlock') === PASS_HASH) return true;
+  const p = prompt('Password for the download:');
+  if (p === null) return false;
+  if (await sha256(p.trim()) !== PASS_HASH) { banner('That password is not right.'); return false; }
+  store.set('unlock', PASS_HASH);
+  return true;
+}
+if (location.protocol === 'file:') $('download').hidden = true;   // a copy opened from disk is already the download
+$('download').addEventListener('click', async () => {
+  try {
+    if (!await unlocked()) return;
+    const r = await fetch(location.href.split('#')[0], { cache: 'no-store' });
+    if (!r.ok) throw new Error('the server answered ' + r.status);
+    const a = el('a', { href: URL.createObjectURL(await r.blob()), download: 'KL28Z Emulator.html' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    banner('Downloaded "KL28Z Emulator.html". Open it in Chrome or Edge; it works without the internet.', 'info');
+  } catch (e) { banner('Could not download the page: ' + e.message); }
+});
+$('clearcache').addEventListener('click', async () => {
+  if (!confirm('Clear everything this page has remembered in this browser?\n\nThe linked folder, settings, watch lists and the download password are forgotten' + (editor.dirty ? ', and your UNSAVED code changes are lost' : '') + '. Files on your computer are not touched.')) return;
+  for (const st of [localStorage, sessionStorage]) { try { for (const k of Object.keys(st)) if (k.startsWith('kl28z')) st.removeItem(k); } catch (e) {} }
+  await new Promise(done => { try { const r = indexedDB.deleteDatabase('kl28z'); r.onsuccess = r.onerror = r.onblocked = done; } catch (e) { done(); } setTimeout(done, 1500); });
+  editor.bufs.clear(); editor.saved = editor.value;   // so the "unsaved changes" warning does not stop the reload
+  location.reload();
+});
 renderAll(true);
 requestAnimationFrame(frame);
 })();

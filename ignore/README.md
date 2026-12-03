@@ -63,7 +63,10 @@ Under the VR sliders there are two **spare** sliders. Pick an ADC channel for on
 - **Processor**: where the program is right now. You can also pause it when it reaches a function.
 - **Pins in use**: what each pin is set up as.
 - **Messages**: warnings about mistakes that would break the real board, like forgetting to turn on a port's clock.
-- **Unlink**: the button beside Link folder makes the page forget the folder. Nothing on your computer is deleted.
+- **Controls** are in the column on the left of the page.
+- **Download HTML file** (bottom left, only on the website): saves the whole emulator as one file you can open without the internet. It asks for a password the first time.
+- **Clear cache** (bottom left): makes the page forget the linked folder, your settings, the watch lists and the download password. Files on your computer are not touched.
+- **Unlink**: the button under Link folder makes the page forget the folder. Nothing on your computer is deleted.
 - **Code editor**: once a folder is linked, its `.c` and `.h` files are listed on the left as folders you can open and close. Click a file to open it. The code is coloured (keywords, types, numbers, text, comments) and has line numbers. You can move between files without saving: changed files get a red dot in the list. **Save changes** (or Ctrl+S) saves all of them together, and **Discard changes** throws them all away after asking you to confirm. Tab and Shift+Tab indent the selected lines, Ctrl+/ turns lines into comments and back, and the **Files** button hides the list. It saves to the real file on your computer. Then press F7 in Keil to build. The page cannot build by itself. When the build finishes, the emulator restarts with the new program.
 
 ## Buttons at the top
